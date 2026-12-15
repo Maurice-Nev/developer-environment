@@ -20,8 +20,9 @@ Was passiert, Stufe für Stufe (`./bootstrap.sh --stage host,userland,…`):
 |---|---|
 | `host` | prüft Host-Vertrag (bash, git, curl, tar, zsh, fontconfig, podman/docker, distrobox) und installiert Fehlendes über den Paketmanager. Atomic-Systeme (Bazzite, Silverblue) werden nicht verändert, nur zsh darf nach Rückfrage gelayert werden |
 | `userland` | chezmoi, mise, fzf, zoxide und MesloLGS NF in festen Versionen nach `~/.local` (Checksumme geprüft), `dev` nach `~/.local/bin` |
-| `dotfiles` | `chezmoi init` (fragt Name, E-Mails, SSH-Keys) und `chezmoi apply`; vorhandene Dateien werden vorher nach `~/.local/state/devenv/backups/` gesichert |
+| `dotfiles` | `chezmoi init` (fragt nur den Projektordner, Standard `src`) und `chezmoi apply`; vorhandene Dateien werden vorher nach `~/.local/state/devenv/backups/` gesichert |
 | `shell` | Login-Shell auf zsh (Rückfrage, braucht sudo) |
+| `git` | bietet an, Git-Profile anzulegen (überspringbar) |
 
 Optionen: `--dry-run` zeigt nur an, `--yes` beantwortet alle Rückfragen mit ja.
 
@@ -37,7 +38,17 @@ Danach von Hand:
   Oder `chezmoi edit ~/.zshrc`. Die Source ist dieses Repo.
 - Runtimes: `mise use node@24` im Projekt, `minstall` installiert, `mcurrent` zeigt an.
   Es wird nie automatisch etwas installiert.
-- Git-Identität kommt aus dem Ordner: `~/src/private/…` bzw. `~/src/work/…`.
+- Git-Identität kommt aus dem Ordner. Profile pro Rechner, keins ist Pflicht:
+
+  ```bash
+  dev git-profile add work --email ich@firma.de --host gitlab.firma.de --ssh-key id_work
+  dev git-profile add private          # fragt interaktiv
+  dev git-profile add oss --dir ~/code/oss   # Nebenprofil, jederzeit
+  dev git-profile list
+  ```
+
+  Jedes Profil gilt in seinem Ordner (Standard `~/src/<name>`), mit eigenem SSH-Key.
+  Funktioniert mit GitHub und GitLab (auch selbst gehostet).
 
 ## Tests
 

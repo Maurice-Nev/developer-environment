@@ -1,0 +1,43 @@
+# ~/.gitconfig - managed by chezmoi (developer-environment).
+# No identity here on purpose: identities are git profiles bound to folders,
+# created per machine with `dev git-profile add` (see `dev git-profile list`).
+# Outside a profile folder git refuses to commit instead of guessing.
+# Local additions: ~/.gitconfig.local
+
+[user]
+	useConfigOnly = true
+
+[include]
+	path = ~/.config/git/profiles.gitconfig
+
+[init]
+	defaultBranch = main
+[pull]
+	rebase = true
+[push]
+	autoSetupRemote = true
+[fetch]
+	prune = true
+[rebase]
+	autoStash = true
+[diff]
+	colorMoved = default
+[merge]
+	conflictStyle = zdiff3
+[core]
+	excludesFile = ~/.config/git/ignore
+
+# HTTPS credentials via the hosts' CLIs, only if installed in this context.
+# SSH (per-profile key) works without them, for GitHub and GitLab alike.
+[credential "https://github.com"]
+	helper =
+	helper = !command -v gh >/dev/null && gh auth git-credential
+[credential "https://gist.github.com"]
+	helper =
+	helper = !command -v gh >/dev/null && gh auth git-credential
+[credential "https://gitlab.com"]
+	helper =
+	helper = !command -v glab >/dev/null && glab auth git-credential
+
+[include]
+	path = ~/.gitconfig.local

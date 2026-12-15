@@ -9,7 +9,7 @@ An einen neuen Linux-Rechner setzen, das Repo klonen, **einen** Installer ausfü
 - dieselbe zsh mit Powerlevel10k und denselben Dotfiles, auf dem Host und in jeder Box
 - dieselbe Dev-Box, gebaut aus einem Containerfile im Repo
 - ein zentrales VS Code, das sich mit `code .` an die Box hängt
-- Projekte unter `~/src`, mit eigener Git-Identität je Bereich (`private/`, `work/`)
+- Projekte unter `~/src`, mit frei wählbaren Git-Profilen je Ordner (z. B. `private`, `work`, Nebenprofile), GitHub und GitLab
 
 Die Host-Distribution ist austauschbar. Bazzite ist das aktuelle System, aber kein Sonderfall.
 
@@ -79,8 +79,13 @@ Ein Host muss nur `bash`, `git`, `curl`, `zsh`, `podman` (oder `docker`) und `di
 
 ### Git und SSH
 
-- `includeIf "gitdir:~/src/private/"` und `includeIf "gitdir:~/src/work/"` laden je eine eigene Datei mit Name, E-Mail und SSH-Key. Die Werte fragt `chezmoi init` ab, sie landen nicht im Repo.
-- Die SSH-Keys liegen einmal in `~/.ssh` und kommen aus dem Passwortmanager. `~/.ssh/config` wird von chezmoi verwaltet.
+- **Git-Profile statt fester Identitäten:** Jedes Profil verbindet einen Ordner (Standard `~/src/<profil>`) mit Name, E-Mail, SSH-Key und Host (GitHub, gitlab.com, eigener GitLab-Server).
+  - Es gibt kein Pflichtprofil. Auf jedem Rechner werden nur die Profile angelegt, die dort gebraucht werden, z. B. auf dem Arbeitsrechner nur `work`. Nebenprofile kommen jederzeit dazu.
+  - `dev git-profile add|list|remove`. Beim Bootstrap wird interaktiv angeboten, Profile anzulegen; das kann man überspringen.
+  - Die Profile sind Maschinendaten (`~/.config/git/profiles/*.gitconfig`) und liegen nicht im Repo. `~/.gitconfig` bindet den generierten Index `~/.config/git/profiles.gitconfig` ein, der pro Profil ein `includeIf "gitdir:…"` enthält.
+  - Außerhalb eines Profilordners verweigert git den Commit (`useConfigOnly`), statt eine falsche Identität zu raten. Optional kann ein Profil mit `--default` überall gelten.
+- **GitHub und GitLab:** Der Weg ist SSH mit einem eigenen Key pro Profil (`core.sshCommand … IdentitiesOnly=yes`), der funktioniert mit jedem Host. Für HTTPS werden `gh` bzw. `glab` als Credential-Helper genutzt, wenn sie installiert sind.
+- Die SSH-Keys liegen einmal in `~/.ssh` und kommen aus dem Passwortmanager. Fehlt ein Key, bietet `dev git-profile add` an, einen neuen zu erzeugen, und zeigt den Public Key zum Hinterlegen beim Host. `~/.ssh/config` wird von chezmoi verwaltet.
 - Ein ssh-agent läuft auf dem Host, sein Socket gilt in allen Boxen.
 
 ### VS Code
@@ -120,7 +125,8 @@ developer-environment/
 
 | Befehl | Zweck |
 |---|---|
-| `dev setup [--stage …] [--yes] [--dry-run]` | alle Stufen: host → userland → dotfiles → images → boxes → doctor |
+| `dev setup [--stage …] [--yes] [--dry-run]` | alle Stufen: host → userland → dotfiles → shell → git → (images → boxes → doctor) |
+| `dev git-profile add\|list\|remove` | Git-Identitäten pro Ordner verwalten |
 | `dev status` | Ist-Zustand von Boxen, Images und Tools |
 | `dev plan` | Abweichungen Soll/Ist (fehlende Box, veraltetes Image, unbekannte Box) |
 | `dev apply` | fehlende Boxen anlegen; nichts wird gelöscht |

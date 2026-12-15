@@ -13,11 +13,11 @@ Legende: `[ ]` offen · `[~]` in Arbeit · `[x]` erledigt
 - [x] 1.5 chezmoi-Source: `.chezmoiroot`, `.chezmoi.toml.tmpl` (Abfrage der Identitäten), `.chezmoiexternal.toml` (p10k + Plugins)
 - [x] 1.6 zsh: `.zshrc` (Instant Prompt, Plugins, fzf, zoxide, mise, Box-Erkennung), Aliase, Funktionen
 - [x] 1.7 `.p10k.zsh`: zweizeiliger Prompt mit allen gewünschten Segmenten
-- [x] 1.8 Git: Basis-`.gitconfig` + `includeIf` für `private`/`work`, SSH-Config, ssh-agent
+- [x] 1.8 Git: Basis-`.gitconfig`, **Git-Profile** (`dev git-profile`, keins Pflicht, Nebenprofile, GitHub + GitLab), SSH-Config
 - [x] 1.9 mise: globale Config (kein Auto-Install, Idiomatic Files), `MISE_DATA_DIR` pro Plattform, Helfer
 - [x] 1.10 `bootstrap.sh` + `bin/dev setup` (Stufen host/userland/dotfiles), Login-Shell mit Rückfrage
 - [ ] 1.11 Migration auf diesem Rechner: bestehende `.bashrc`/`.gitconfig` sichern, nvm → mise (Node 20 + 24)
-- [~] 1.12 Tests: `make check` ✔, `make test-hosts` ✔ (Fedora/Ubuntu/Arch, 8/8 Checks) · offen: bats-Unit-Tests
+- [~] 1.12 Tests: `make check` ✔, `make test-hosts` ✔ (Fedora 13/13; Ubuntu/Arch 12/13 vor einem reinen Test-Skript-Fix) · offen: bats-Unit-Tests
 - [x] 1.13 Doku: README-Kapitel „Neuer Rechner“, `docs/decisions.md`
 - [ ] 1.14 **Abnahme:** echter Lauf auf diesem Rechner (nach Freigabe), Shell-Start < 100 ms
 
@@ -61,4 +61,4 @@ Gelöste technische Punkte (siehe `docs/decisions.md`): p10k-Cache pro Kontext, 
 
 Für die echte Abnahme (1.14) auf Bazzite noch offen:
 - Der Bootstrap muss im eigenen Terminal laufen, weil `sudo usermod` ein Passwort braucht.
-- Die bestehende `~/.gitconfig` wird gesichert und ersetzt. Der gh-Credential-Helper nutzt jetzt `gh` aus dem PATH statt eines festen Brew-Pfads.
+- Die bestehende `~/.gitconfig` wird gesichert und ersetzt. Die Identität kommt danach aus einem Git-Profil (`dev git-profile add private`). Der gh-Credential-Helper nutzt `gh` aus dem PATH statt eines festen Brew-Pfads.

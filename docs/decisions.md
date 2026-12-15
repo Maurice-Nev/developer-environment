@@ -25,3 +25,6 @@ p10k liest `XDG_CACHE_HOME` nur beim Laden. `.zshrc` setzt den Wert deshalb nur 
 
 ## 2026-12-16: Login-Shell über `sudo usermod`
 Bazzite hat kein `chsh`, und `chsh` fragt sonst nach dem Passwort. `usermod` über sudo funktioniert auf allen getesteten Distributionen, `chsh` ist der Fallback.
+
+## 2026-12-16: Git-Profile statt fester private/work-Identitäten
+Nicht jeder Rechner hat jedes Konto, z. B. hat der Arbeitsrechner nur `work`. Deshalb gibt es kein Pflichtprofil: Profile werden pro Rechner mit `dev git-profile add` angelegt, Nebenprofile jederzeit. Sie sind Maschinendaten und nicht im Repo. SSH mit einem Key pro Profil macht das unabhängig vom Host (GitHub, gitlab.com, eigenes GitLab).

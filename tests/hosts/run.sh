@@ -28,7 +28,7 @@ useradd -m -s /bin/bash tester
 echo 'tester ALL=(ALL) NOPASSWD: ALL' >/etc/sudoers.d/tester
 chown -R tester: /repo
 
-as_tester() { (cd /home/tester && sudo -u tester -H env HOME=/home/tester USER=tester DEVENV_GIT_NAME="Test User" DEVENV_EMAIL_PRIVATE=private@example.com DEVENV_EMAIL_WORK=work@example.com "$@"); }
+as_tester() { (cd /home/tester && sudo -u tester -H env HOME=/home/tester USER=tester "$@"); }
 # zsh -i without a terminal: zle cannot be enabled; that message is expected here.
 zsh_errors() { grep -v -e "can't change option: zle" -e '^$' "$1"; }
 
@@ -45,8 +45,13 @@ check "login shell is zsh" "getent passwd tester | grep -q '/zsh\$'"
 check "zsh loads p10k without errors" "as_tester zsh -ic '(( \$+functions[p10k] ))' 2>/tmp/zsh.err && ! zsh_errors /tmp/zsh.err"
 check "mise, fzf, zoxide, chezmoi on PATH" "as_tester zsh -ic 'whence mise fzf zoxide chezmoi' >/dev/null"
 check "MISE_DATA_DIR is per platform" "as_tester zsh -c 'print \$MISE_DATA_DIR' | grep -qE '/mise/[a-z]+-[0-9a-z.]+\$'"
-check "private git identity" "as_tester bash -c 'mkdir -p ~/src/private/p && cd ~/src/private/p && git init -q && git config user.email' | grep -qx private@example.com"
-check "work git identity" "as_tester bash -c 'mkdir -p ~/src/work/w && cd ~/src/work/w && git init -q && git config user.email' | grep -qx work@example.com"
+check "no identity before any profile" "! as_tester bash -c 'mkdir -p ~/src/x && cd ~/src/x && git init -q && git config user.email'"
+check "add profile work (gitlab)" "as_tester /repo/bin/dev git-profile add work --name 'Test User' --email work@example.com --host gitlab.example.com --ssh-key id_work </dev/null >/dev/null"
+check "work identity in ~/src/work only" "as_tester bash -c 'mkdir -p ~/src/work/w && cd ~/src/work/w && git init -q && git config user.email' | grep -qx work@example.com"
+check "add side profile later" "as_tester /repo/bin/dev git-profile add oss --dir '~/code/oss' --name 'Test User' --email oss@example.com </dev/null >/dev/null"
+check "side profile in its own folder" "as_tester bash -c 'cd ~/code/oss && git init -q && git config user.email' | grep -qx oss@example.com"
+check "work ssh key per profile" "as_tester bash -c 'cd ~/src/work/w && git config core.sshCommand' | grep -q id_work"
+check "profile list" "as_tester /repo/bin/dev git-profile list | grep '^oss ' >/dev/null"
 check "dev on PATH" "as_tester zsh -ic 'dev help' >/dev/null"
 exit $fail
 INNER

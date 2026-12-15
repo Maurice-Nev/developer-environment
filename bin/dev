@@ -8,7 +8,7 @@ export DEVENV_ROOT
 # shellcheck source=../lib/common.sh
 source "$DEVENV_ROOT/lib/common.sh"
 
-SETUP_STAGES=(host userland dotfiles shell)
+SETUP_STAGES=(host userland dotfiles shell git)
 
 usage() {
 	cat <<USAGE
@@ -16,6 +16,9 @@ Usage: dev [global options] <command> [args]
 
 Commands:
   setup [--stage LIST]   prepare this machine (stages: ${SETUP_STAGES[*]})
+  git-profile list       show git profiles (identity per projects folder)
+  git-profile add [NAME] [--dir D] [--name N] [--email E] [--host H] [--ssh-key K] [--default]
+  git-profile remove NAME
   help                   show this help
 
 Global options:
@@ -51,6 +54,8 @@ cmd_setup() {
 	source "$DEVENV_ROOT/host/userland.sh"
 	# shellcheck source=../lib/dotfiles.sh
 	source "$DEVENV_ROOT/lib/dotfiles.sh"
+	# shellcheck source=../lib/gitprofiles.sh
+	source "$DEVENV_ROOT/lib/gitprofiles.sh"
 
 	local rc
 	for stage in "${selected[@]}"; do
@@ -66,6 +71,19 @@ cmd_setup() {
 	log_step "Done"
 	is_dry_run && log_info "dry-run: nothing was changed"
 	return 0
+}
+
+cmd_git_profile() {
+	# shellcheck source=../lib/gitprofiles.sh
+	source "$DEVENV_ROOT/lib/gitprofiles.sh"
+	local sub="${1:-list}"
+	(($#)) && shift
+	case "$sub" in
+	list | ls) gitprofile_list ;;
+	add) gitprofile_add "$@" ;;
+	remove | rm) gitprofile_remove "$@" ;;
+	*) die "git-profile: unknown subcommand '$sub' (list, add, remove)" ;;
+	esac
 }
 
 main() {
@@ -84,6 +102,7 @@ main() {
 	shift
 	case "$cmd" in
 	setup) cmd_setup "$@" ;;
+	git-profile | gp) cmd_git_profile "$@" ;;
 	*) die "unknown command '$cmd' (see dev help)" ;;
 	esac
 }

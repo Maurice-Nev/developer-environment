@@ -8,16 +8,11 @@ CHEZMOI_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/chezmoi/chezmoi.toml"
 
 _chezmoi() { "${USERLAND_BIN:-$HOME/.local/bin}/chezmoi" "$@"; }
 
-# Answers for `chezmoi init` can be given via environment for unattended runs.
+# Unattended runs take the defaults of all chezmoi prompts.
 _chezmoi_prompt_args() {
-	local -a args=()
-	[[ -n "${DEVENV_GIT_NAME:-}" ]] && args+=(--promptString "Git name=$DEVENV_GIT_NAME")
-	[[ -n "${DEVENV_EMAIL_PRIVATE:-}" ]] && args+=(--promptString "Git email for private repos=$DEVENV_EMAIL_PRIVATE")
-	[[ -n "${DEVENV_EMAIL_WORK:-}" ]] && args+=(--promptString "Git email for work repos (empty to reuse the private one)=$DEVENV_EMAIL_WORK")
 	if [[ ! -t 0 || "$DEVENV_YES" == 1 ]]; then
-		args+=(--promptDefaults)
+		printf '%s\0' --promptDefaults
 	fi
-	printf '%s\0' "${args[@]}"
 }
 
 dotfiles_init() {
