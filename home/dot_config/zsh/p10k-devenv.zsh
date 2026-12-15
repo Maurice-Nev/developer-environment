@@ -29,3 +29,32 @@ function prompt_devenv_runtimes() {
 
 # Show kubernetes context only while typing a related command.
 typeset -g POWERLEVEL9K_KUBECONTEXT_SHOW_ON_COMMAND=${POWERLEVEL9K_KUBECONTEXT_SHOW_ON_COMMAND:-'kubectl|helm|kubens|kubectx|oc|istioctl|kogito|k9s|helmfile|flux|fluxctl|stern|kubeseal|skaffold|kubent|kubecolor|cmctl|sparkctl'}
+
+# ---------------------------------------------------------------- git status auto refresh
+# p10k computes the git status only when a new prompt is drawn. This re-queries
+# gitstatusd while the prompt waits for input, so changes made elsewhere (VS
+# Code, another terminal) show up without pressing Enter. The query is async
+# and cheap; p10k redraws the prompt when the answer arrives.
+# Interval in seconds; 0 disables it (set in ~/.zshrc.local or ~/.zshenv.local).
+typeset -gi DEVENV_GIT_REFRESH_SECONDS=${DEVENV_GIT_REFRESH_SECONDS:-3}
+
+function _devenv_git_refresh() {
+  # Only at an idle prompt, never while a completion menu is open.
+  zle || return 0
+  [[ $WIDGET == *complet* || $WIDGET == *menu* ]] && return 0
+  # Relies on p10k internals (pinned version); skip silently if they change.
+  (( $+functions[gitstatus_query_p9k_] && $+functions[_p9k_vcs_resume] )) || return 0
+  (( ${_p9k_vcs_index:-0} && $+GITSTATUS_DAEMON_PID_POWERLEVEL9K )) || return 0
+  [[ -n ${_p9k__cwd_a:-} && ${VCS_STATUS_RESULT:-} == ok-* ]] || return 0
+  # A query is already in flight.
+  (( $+_p9k__gitstatus_next_dir )) && return 0
+  gitstatus_query_p9k_ -d "$_p9k__cwd_a" -t 0 -c '_p9k_vcs_resume 1' POWERLEVEL9K 2>/dev/null
+  return 0
+}
+
+if (( DEVENV_GIT_REFRESH_SECONDS > 0 )); then
+  # TMOUT + TRAPALRM: zsh raises ALRM after TMOUT idle seconds at the prompt
+  # and re-arms it after the trap ran.
+  TMOUT=$DEVENV_GIT_REFRESH_SECONDS
+  TRAPALRM() { _devenv_git_refresh }
+fi
