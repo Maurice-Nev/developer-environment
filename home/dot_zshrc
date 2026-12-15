@@ -92,3 +92,5 @@ source "$_devenv_plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
 
 # ---------------------------------------------------------------- prompt
 [[ -r ~/.p10k.zsh ]] && source ~/.p10k.zsh
+# Own additions on top of whatever style `p10k configure` produced.
+[[ -r ${XDG_CONFIG_HOME:-$HOME/.config}/zsh/p10k-devenv.zsh ]] && source "${XDG_CONFIG_HOME:-$HOME/.config}/zsh/p10k-devenv.zsh"

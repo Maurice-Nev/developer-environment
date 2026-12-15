@@ -1,8 +1,9 @@
 # ~/.p10k.zsh - managed by chezmoi (developer-environment).
 # Based on the "lean" style shipped with powerlevel10k v1.21.0 (two lines).
-# Changes: trimmed right prompt, custom segment `devenv_runtimes` at the end.
-# To redesign: run `p10k configure`, then copy ~/.p10k.zsh into
-# home/dot_p10k.zsh of the repository and re-add the custom segment.
+# Additions (runtime versions from mise, box name) live in
+# ~/.config/zsh/p10k-devenv.zsh and are applied on top of any style.
+# To redesign: run `p10k configure` (answer "No" to changing ~/.zshrc), then
+# copy ~/.p10k.zsh to home/dot_p10k.zsh in the repository and commit.
 
 # Config for Powerlevel10k with lean prompt style. Type `p10k configure` to generate
 # your own config based on it.
@@ -1656,23 +1657,6 @@
 
 # Tell `p10k configure` which file it should overwrite.
 typeset -g POWERLEVEL9K_CONFIG_FILE=${${(%):-%x}:a}
-
-# ---------------------------------------------------------------- devenv_runtimes
-# Shows runtime versions activated by mise. The version is read from the path
-# of the binary (…/mise/<platform>/installs/<tool>/<version>/bin/…), so the
-# segment costs no subprocess. Runtimes that do not come from mise (system
-# packages) are not shown.
-typeset -g POWERLEVEL9K_DEVENV_RUNTIMES_FOREGROUND=66
-function prompt_devenv_runtimes() {
-  local spec tool bin icon p
-  for spec in node:node:NODE_ICON python:python3:PYTHON_ICON php:php:PHP_ICON \
-              java:java:JAVA_ICON go:go:GO_ICON ruby:ruby:RUBY_ICON bun:bun:''; do
-    tool=${spec%%:*}; spec=${spec#*:}; bin=${spec%%:*}; icon=${spec#*:}
-    p=${commands[$bin]}
-    [[ $p == */installs/$tool/*/* ]] || continue
-    p10k segment -s ${(U)tool} -f 66 -i "$icon" -t "${${p#*/installs/$tool/}%%/*}"
-  done
-}
 
 (( ${#p10k_config_opts} )) && setopt ${p10k_config_opts[@]}
 'builtin' 'unset' 'p10k_config_opts'
