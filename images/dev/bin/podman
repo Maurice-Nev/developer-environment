@@ -1,0 +1,4 @@
+#!/bin/sh
+# podman in a box = the HOST's podman, via its user socket. Works without any
+# environment setup (e.g. when VS Code is started from the app menu).
+exec /usr/bin/podman-remote --url "unix:///run/user/$(id -u)/podman/podman.sock" "$@"

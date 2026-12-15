@@ -1,0 +1,153 @@
+#!/usr/bin/env bash
+# Images (images/<name>/Containerfile) and boxes (boxes/distrobox.ini).
+# shellcheck shell=bash
+# shellcheck source=common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+
+BOXES_INI="$DEVENV_ROOT/boxes/distrobox.ini"
+IMAGE_PREFIX="localhost/devenv-"
+
+engine() {
+	if [[ -n "${DEV_ENGINE:-}" ]]; then "$DEV_ENGINE" "$@"; elif has podman; then podman "$@"; else docker "$@"; fi
+}
+
+# ---------------------------------------------------------------- images
+
+image_names() {
+	local d
+	for d in "$DEVENV_ROOT"/images/*/Containerfile; do
+		[[ -e "$d" ]] || continue
+		d="${d%/Containerfile}"
+		printf '%s\n' "${d##*/}"
+	done
+}
+
+image_ref() { printf '%s%s:%s\n' "$IMAGE_PREFIX" "$1" "${2:-current}"; }
+
+image_id() { engine image inspect --format '{{.Id}}' "$1" 2>/dev/null; }
+
+image_build() {
+	local name="$1" dir="$DEVENV_ROOT/images/$1" stamp commit dirty=""
+	[[ -f "$dir/Containerfile" ]] || die "no image '$name' (available: $(image_names | tr '\n' ' '))"
+	stamp="$(date +%Y%m%d-%H%M)"
+	commit="$(git -C "$DEVENV_ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+	git -C "$DEVENV_ROOT" diff --quiet -- "images/$name" 2>/dev/null || dirty="-dirty"
+	log_step "Build image $name -> $(image_ref "$name" "$stamp")"
+	run engine build \
+		--label "devenv.image=$name" \
+		--label "devenv.commit=$commit$dirty" \
+		--label "devenv.built=$stamp" \
+		-t "$(image_ref "$name" "$stamp")" \
+		-t "$(image_ref "$name")" \
+		-f "$dir/Containerfile" "$dir"
+	is_dry_run || log_ok "built $(image_ref "$name" "$stamp") (also tagged :current)"
+}
+
+# ---------------------------------------------------------------- boxes (ini)
+
+box_names() {
+	local line
+	while IFS= read -r line; do
+		[[ "$line" =~ ^\[([A-Za-z0-9_.-]+)\]$ ]] && printf '%s\n' "${BASH_REMATCH[1]}"
+	done <"$BOXES_INI"
+	return 0
+}
+
+# box_get BOX KEY: value of KEY in section [BOX].
+box_get() {
+	local box="$1" key="$2" line section=""
+	while IFS= read -r line; do
+		if [[ "$line" =~ ^\[([A-Za-z0-9_.-]+)\]$ ]]; then
+			section="${BASH_REMATCH[1]}"
+		elif [[ "$section" == "$box" && "$line" == "$key="* ]]; then
+			printf '%s\n' "${line#*=}"
+			return 0
+		fi
+	done <"$BOXES_INI"
+	return 1
+}
+
+box_require() {
+	box_names | grep -qx "$1" || die "unknown box '$1' (defined: $(box_names | tr '\n' ' '))"
+}
+
+box_exists() { engine container inspect "$1" >/dev/null 2>&1; }
+box_image_id() { engine container inspect --format '{{.Image}}' "$1" 2>/dev/null; }
+box_state() { engine container inspect --format '{{.State.Status}}' "$1" 2>/dev/null || echo missing; }
+
+# box_check BOX: prints one of missing|no-image|outdated|ok
+box_check() {
+	local box="$1" image want have
+	image="$(box_get "$box" image)"
+	if ! box_exists "$box"; then
+		image_id "$image" >/dev/null && echo missing || echo no-image
+		return 0
+	fi
+	want="$(image_id "$image" || true)"
+	have="$(box_image_id "$box")"
+	if [[ -n "$want" && "${have#sha256:}" != "${want#sha256:}" ]]; then echo outdated; else echo ok; fi
+}
+
+boxes_status() {
+	local box state check image
+	printf '%-12s %-10s %-10s %s\n' BOX STATE CHECK IMAGE
+	while IFS= read -r box; do
+		state="$(box_state "$box")"
+		check="$(box_check "$box")"
+		image="$(box_get "$box" image)"
+		printf '%-12s %-10s %-10s %s\n' "$box" "$state" "$check" "$image"
+	done < <(box_names)
+	# Boxes that exist but are not declared (never touched by dev).
+	local declared other
+	declared=" $(box_names | tr '\n' ' ') "
+	while IFS= read -r other; do
+		[[ -n "$other" && "$declared" != *" $other "* ]] && printf '%-12s %-10s %-10s %s\n' "$other" "$(box_state "$other")" unmanaged "-"
+	done < <(distrobox list --no-color 2>/dev/null | awk -F'|' 'NR>1 {gsub(/ /,"",$2); print $2}')
+	return 0
+}
+
+boxes_plan() {
+	local box check any=0
+	while IFS= read -r box; do
+		check="$(box_check "$box")"
+		case "$check" in
+		ok) continue ;;
+		missing) echo "create   $box   (dev apply)" ;;
+		no-image) echo "build    $(box_get "$box" image)   (dev build ${box})" ;;
+		outdated) echo "recreate $box   newer image available (dev recreate $box)" ;;
+		esac
+		any=1
+	done < <(box_names)
+	((any)) || log_ok "everything matches boxes/distrobox.ini"
+}
+
+boxes_apply() {
+	local box check
+	while IFS= read -r box; do
+		check="$(box_check "$box")"
+		case "$check" in
+		missing)
+			if confirm "create box '$box' from $(box_get "$box" image)?"; then
+				run distrobox assemble create --file "$BOXES_INI" --name "$box"
+			fi
+			;;
+		no-image) log_warn "$box: image $(box_get "$box" image) not built - run: dev build $box" ;;
+		outdated) log_info "$box: newer image available - run: dev recreate $box" ;;
+		ok) log_skip "$box up to date" ;;
+		esac
+	done < <(box_names)
+}
+
+box_recreate() {
+	local box="$1"
+	box_require "$box"
+	image_id "$(box_get "$box" image)" >/dev/null || die "image for '$box' not built - run: dev build $box"
+	log_warn "recreating '$box' removes the container (packages installed by hand inside it)."
+	log_info "home, projects and mise runtimes are outside the box and stay."
+	confirm "recreate box '$box'?" || return 1
+	if box_exists "$box"; then
+		run distrobox stop --yes "$box" >/dev/null 2>&1 || true
+		run distrobox rm --force "$box"
+	fi
+	run distrobox assemble create --file "$BOXES_INI" --name "$box"
+}

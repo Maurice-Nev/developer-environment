@@ -1,0 +1,24 @@
+# Central VS Code. One installation for every machine, identical regardless of
+# the host distribution. Exported to the host's app menu; attaches to the
+# other boxes via Dev Containers ("attach to running container") through the
+# host's podman socket. Settings/extensions live in $HOME (shared).
+
+# Same pinned base as the dev image.
+FROM registry.fedoraproject.org/fedora-toolbox:44@sha256:18b638c6e380134d8e8cd1c756776221582e374af16caf4e3d3dde199989e242
+
+LABEL org.opencontainers.image.title="devenv-vscode" \
+      org.opencontainers.image.source="https://github.com/Maurice-Nev/developer-environment"
+
+# Official Microsoft repository. VS Code updates only when this image is rebuilt.
+RUN rpm --import https://packages.microsoft.com/keys/microsoft.asc \
+    && printf '%s\n' '[code]' 'name=Visual Studio Code' \
+        'baseurl=https://packages.microsoft.com/yumrepos/vscode' 'enabled=1' \
+        'gpgcheck=1' 'gpgkey=https://packages.microsoft.com/keys/microsoft.asc' \
+        > /etc/yum.repos.d/vscode.repo \
+    && dnf install -y --setopt=install_weak_deps=False \
+        code podman-remote git zsh openssh-clients \
+        xdg-utils google-noto-sans-fonts google-noto-sans-mono-fonts \
+        mesa-dri-drivers mesa-libgbm libglvnd-egl \
+    && dnf clean all
+
+COPY bin/ /usr/local/bin/

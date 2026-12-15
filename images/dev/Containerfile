@@ -1,0 +1,40 @@
+# Dev box image. The single source of truth for what is installed in the box:
+# need a tool? Add it here, then `dev build dev` and `dev recreate dev`.
+# Never `sudo dnf install` inside a running box - it is lost on recreate.
+#
+# Runtimes (node, python, …) are NOT installed here: mise manages them in
+# $HOME. This image only provides the system libraries mise needs to build them.
+
+# fedora-toolbox:44, pinned by digest. Update: podman pull, copy new digest.
+FROM registry.fedoraproject.org/fedora-toolbox:44@sha256:18b638c6e380134d8e8cd1c756776221582e374af16caf4e3d3dde199989e242
+
+LABEL org.opencontainers.image.title="devenv-dev" \
+      org.opencontainers.image.source="https://github.com/Maurice-Nev/developer-environment"
+
+# 1) Shell and everyday CLI tools (changes rarely -> early layer).
+RUN dnf install -y --setopt=install_weak_deps=False \
+        zsh git git-lfs curl wget2-wget tar unzip xz zstd rsync \
+        openssh-clients gnupg2 jq ripgrep fd-find tree htop less which \
+        neovim gh glab \
+    && dnf clean all
+
+# 2) Build toolchain + libraries needed by mise to compile runtimes
+#    (python, ruby, php from source) and by native npm/pip modules.
+RUN dnf install -y --setopt=install_weak_deps=False \
+        gcc gcc-c++ make cmake autoconf automake libtool pkgconf-pkg-config patch bison re2c \
+        openssl-devel zlib-ng-compat-devel bzip2-devel xz-devel libffi-devel \
+        readline-devel sqlite-devel ncurses-devel tk-devel gdbm-devel libuuid-devel \
+        libyaml-devel \
+        libxml2-devel libcurl-devel oniguruma-devel libzip-devel libpng-devel \
+        libjpeg-turbo-devel libicu-devel libsodium-devel gd-devel \
+    && dnf clean all
+
+# 3) Container access: talk to the HOST's podman via its socket (no engine in
+#    the box). bin/podman wraps podman-remote with the socket; docker CLI and
+#    compose use DOCKER_HOST, set by the box's zsh config.
+RUN dnf install -y --setopt=install_weak_deps=False podman-remote docker-compose \
+    && ln -s /usr/libexec/docker/cli-plugins/docker-compose /usr/local/bin/docker-compose \
+    && dnf clean all
+
+# 4) Small helpers (change most often -> last layer).
+COPY bin/ /usr/local/bin/

@@ -8,7 +8,7 @@ export DEVENV_ROOT
 # shellcheck source=../lib/common.sh
 source "$DEVENV_ROOT/lib/common.sh"
 
-SETUP_STAGES=(host userland dotfiles shell git)
+SETUP_STAGES=(host userland dotfiles shell git vscode)
 
 usage() {
 	cat <<USAGE
@@ -16,6 +16,13 @@ Usage: dev [global options] <command> [args]
 
 Commands:
   setup [--stage LIST]   prepare this machine (stages: ${SETUP_STAGES[*]})
+  status                 boxes: state and whether they use the newest image
+  plan                   what apply, build or recreate would change
+  apply                  create missing boxes (never removes anything)
+  build <image|all>      build image(s) from images/<name>/Containerfile
+  recreate <box>         recreate a box from its newest image (asks first)
+  update <box>           build + recreate
+  enter [box]            enter a box (default: dev)
   git-profile list       show git profiles (identity per projects folder)
   git-profile add [NAME] [--dir D] [--name N] [--email E] [--host H] [--ssh-key K] [--default]
   git-profile remove NAME
@@ -56,6 +63,8 @@ cmd_setup() {
 	source "$DEVENV_ROOT/lib/dotfiles.sh"
 	# shellcheck source=../lib/gitprofiles.sh
 	source "$DEVENV_ROOT/lib/gitprofiles.sh"
+	# shellcheck source=../lib/vscode.sh
+	source "$DEVENV_ROOT/lib/vscode.sh"
 
 	local rc
 	for stage in "${selected[@]}"; do
@@ -86,6 +95,21 @@ cmd_git_profile() {
 	esac
 }
 
+_load_boxes() {
+	# shellcheck source=../lib/boxes.sh
+	source "$DEVENV_ROOT/lib/boxes.sh"
+}
+
+cmd_build() {
+	_load_boxes
+	local target="${1:?usage: dev build <image|all>}" name
+	if [[ "$target" == all ]]; then
+		while IFS= read -r name; do image_build "$name"; done < <(image_names)
+	else
+		image_build "$target"
+	fi
+}
+
 main() {
 	while (($#)); do
 		case "$1" in
@@ -103,6 +127,13 @@ main() {
 	case "$cmd" in
 	setup) cmd_setup "$@" ;;
 	git-profile | gp) cmd_git_profile "$@" ;;
+	status | list | ls) _load_boxes; boxes_status ;;
+	plan) _load_boxes; boxes_plan ;;
+	apply) _load_boxes; boxes_apply ;;
+	build) cmd_build "$@" ;;
+	recreate) _load_boxes; box_recreate "${1:?usage: dev recreate <box>}" ;;
+	update) _load_boxes; box_require "${1:?usage: dev update <box>}"; image_build "$1" && box_recreate "$1" ;;
+	enter) _load_boxes; box_require "${1:-dev}"; exec distrobox enter "${1:-dev}" ;;
 	*) die "unknown command '$cmd' (see dev help)" ;;
 	esac
 }

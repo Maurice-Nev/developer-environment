@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# `code [DIR]` inside a box: open DIR in the central VS Code, attached to
+# this box (Dev Containers "attach"), so terminal, tools and runtimes are the
+# box's. VS Code itself runs in the box named by DEVENV_VSCODE_BOX (default
+# "vscode"); without that box it falls back to a VS Code on the host.
+set -euo pipefail
+
+box="${CONTAINER_ID:-}"
+[[ -n "$box" ]] || { echo "code: not inside a distrobox" >&2; exit 1; }
+dir="$(realpath "${1:-.}")"
+# Dev Containers addresses a running container by hex-encoded JSON with the
+# name as the engine reports it: podman says "dev", docker says "/dev".
+name="$box"
+distrobox-host-exec sh -c 'command -v podman' >/dev/null 2>&1 || name="/$box"
+hex="$(printf '{"containerName":"%s"}' "$name" | od -An -tx1 | tr -d ' \n')"
+uri="vscode-remote://attached-container+${hex}${dir}"
+
+vscode_box="${DEVENV_VSCODE_BOX:-vscode}"
+if distrobox-host-exec podman container exists "$vscode_box" 2>/dev/null; then
+	exec distrobox-host-exec distrobox enter "$vscode_box" -- code --folder-uri "$uri"
+else
+	exec distrobox-host-exec code --folder-uri "$uri"
+fi

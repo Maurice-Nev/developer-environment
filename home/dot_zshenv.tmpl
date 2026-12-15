@@ -43,5 +43,12 @@ if [[ $DEVENV_CONTEXT == host && -d /home/linuxbrew/.linuxbrew ]]; then
   path+=("$HOMEBREW_PREFIX/bin" "$HOMEBREW_PREFIX/sbin")
 fi
 
+# Inside a box: containers are managed by the HOST's podman (no engine in the
+# box). podman-remote, docker CLI and docker-compose all use this socket.
+if [[ $DEVENV_CONTEXT != host && -S /run/user/$UID/podman/podman.sock ]]; then
+  export CONTAINER_HOST="unix:///run/user/$UID/podman/podman.sock"
+  export DOCKER_HOST="$CONTAINER_HOST"
+fi
+
 export EDITOR="${EDITOR:-vi}"
 [[ -r ~/.zshenv.local ]] && source ~/.zshenv.local

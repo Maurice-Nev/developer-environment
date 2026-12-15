@@ -1,0 +1,34 @@
+# VS Code: managed settings and extensions. Edit here, then `chezmoi apply`
+# (settings) and `dev setup --stage vscode` (install local extensions).
+vscode:
+  # Merged into ~/.config/Code/User/settings.json. Only these keys are
+  # managed; everything else you change in VS Code stays untouched.
+  settings:
+    # No AI features: hides Copilot chat/completions and the chat view.
+    chat.disableAIFeatures: true
+    github.copilot.enable: {"*": false}
+    workbench.secondarySideBar.defaultVisibility: hidden
+    # Attach to boxes through the host's podman.
+    dev.containers.dockerPath: podman
+    terminal.integrated.fontFamily: "'MesloLGS NF'"
+
+  # Installed automatically in every box VS Code attaches to (language
+  # servers, linters, debuggers - they run where the code is).
+  remote_extensions:
+    - anthropic.claude-code
+    - ms-python.python
+    - ms-python.vscode-pylance
+    - ms-python.debugpy
+    - ms-python.vscode-python-envs
+    - ms-vscode.cpptools
+    - ms-azuretools.vscode-containers
+    - platformio.platformio-ide
+    - wokwi.wokwi-vscode
+
+  # Installed in the central VS Code itself (UI side: remote tooling,
+  # themes, keymaps).
+  local_extensions:
+    - ms-vscode-remote.remote-containers
+    - ms-vscode.remote-explorer
+    - ms-vscode-remote.remote-ssh
+    - ms-vscode-remote.remote-ssh-edit

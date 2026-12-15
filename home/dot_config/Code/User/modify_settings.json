@@ -1,0 +1,13 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- /* Merge the managed keys from .chezmoidata/vscode.yaml into the existing
+       settings.json; all other keys stay as VS Code wrote them.
+       Note: settings.json must be plain JSON (no comments). */ -}}
+{{- $settings := dict -}}
+{{- if .chezmoi.stdin | trim -}}
+{{-   $settings = fromJson .chezmoi.stdin -}}
+{{- end -}}
+{{- range $key, $value := .vscode.settings -}}
+{{-   $settings = setValueAtPath (list $key) $value $settings -}}
+{{- end -}}
+{{- $settings = setValueAtPath (list "dev.containers.defaultExtensions") .vscode.remote_extensions $settings -}}
+{{- toPrettyJson "    " $settings }}

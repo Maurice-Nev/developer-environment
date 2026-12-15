@@ -23,18 +23,18 @@ Legende: `[ ]` offen · `[~]` in Arbeit · `[x]` erledigt
 
 ## Scheibe 2: Dev-Box und zentrales VS Code
 
-- [ ] 2.1 `images/dev/Containerfile` (fedora-toolbox, zsh, Build-Toolchain, Libs für mise, `podman-remote`, `code`-Wrapper)
-- [ ] 2.2 `boxes/distrobox.ini` + minimales `dev build` / `dev apply` / `dev enter`
-- [ ] 2.3 **Prototyp:** `images/vscode/Containerfile`, Export ins App-Menü, Attach an die Box `dev` über den Host-Socket
-- [ ] 2.4 Attached-Container-Config pro Box (`remoteUser`, zsh-Terminal), `dev.containers.dockerPath`
-- [ ] 2.5 Socket-Weitergabe in die Boxen: `DOCKER_HOST`/`CONTAINER_HOST`, ssh-agent
+- [x] 2.1 `images/dev/Containerfile` (fedora-toolbox, zsh, Build-Toolchain, Libs für mise, `podman-remote`, `code`-Wrapper)
+- [x] 2.2 `boxes/distrobox.ini` + `dev build` / `apply` / `enter` / `status` / `plan` / `recreate` / `update`
+- [~] 2.3 (vscode-Box läuft und öffnet ein Fenster; Attach an `dev` mit dem korrigierten Containernamen noch zu bestätigen) **Prototyp:** `images/vscode/Containerfile`, Export ins App-Menü, Attach an die Box `dev` über den Host-Socket
+- [x] 2.4 (per chezmoi: `nameConfigs/dev.json`, verwaltete Einstellungen, Extensions in `home/.chezmoidata/vscode.yaml`, Copilot aus) Attached-Container-Config pro Box (`remoteUser`, zsh-Terminal), `dev.containers.dockerPath`
+- [x] 2.5 Socket-Weitergabe in die Boxen: `DOCKER_HOST`/`CONTAINER_HOST`, ssh-agent
 - [ ] 2.6 **Abnahme:** `dev enter dev` → `cd ~/src/private/<repo>` → `code .` → Terminal ist zsh der Box, `node -v` passt zur `.nvmrc`
 
 ## Scheibe 3: `dev`-CLI vollständig
 
-- [ ] 3.1 Image-Tagging (`<datum>` + `:current`), `dev build all`
-- [ ] 3.2 `dev status` / `dev plan` (fehlend, veraltet, unbekannt)
-- [ ] 3.3 `dev recreate` / `dev update` mit Rückfrage und `--dry-run`
+- [x] 3.1 Image-Tagging (`<datum>` + `:current`), `dev build all`
+- [x] 3.2 `dev status` / `dev plan` (fehlend, veraltet, unbekannt)
+- [x] 3.3 `dev recreate` / `dev update` mit Rückfrage und `--dry-run`
 - [ ] 3.4 `dev doctor` (Host, Userland, Dotfiles, Boxen, VS Code, manuell installierte Pakete)
 - [ ] 3.5 bats-Tests für Argumente und Fehlerfälle
 

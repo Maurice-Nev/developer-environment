@@ -1,0 +1,12 @@
+{{- /* Dev Containers "attach" settings for the box named dev: work as your
+       user (not root) with zsh as terminal. Extensions come from
+       dev.containers.defaultExtensions in settings.json. */ -}}
+{
+  "remoteUser": {{ .chezmoi.username | quote }},
+  "settings": {
+    "terminal.integrated.defaultProfile.linux": "zsh",
+    "terminal.integrated.profiles.linux": {
+      "zsh": { "path": "/usr/bin/zsh", "args": ["-l"] }
+    }
+  }
+}
