@@ -1,0 +1,9 @@
+# local state, never commit
+*.local
+*.local.*
+.env
+.env.*
+!.env.example
+/tests/.tmp/
+*.swp
+.DS_Store
