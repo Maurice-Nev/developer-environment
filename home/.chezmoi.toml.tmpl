@@ -1,6 +1,6 @@
 {{- /* Asked once on `chezmoi init`; answers live in ~/.config/chezmoi/chezmoi.toml, never in Git.
        Git identities are not asked here: they are per-machine git profiles (`dev git-profile add`). */ -}}
-{{- $projectsDir := promptStringOnce . "projects_dir" "Projects directory, relative to $HOME" "src" -}}
+{{- $projectsDir := promptStringOnce . "projects_dir" "Folder for your code projects, relative to your home (src = ~/src)" "src" -}}
 sourceDir = {{ .chezmoi.workingTree | quote }}
 
 [data]
