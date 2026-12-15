@@ -13,6 +13,8 @@ function prompt_devenv_runtimes() {
     tool=${spec%%:*}; spec=${spec#*:}; bin=${spec%%:*}; icon=${spec#*:}
     p=${commands[$bin]}
     [[ $p == */installs/$tool/*/* ]] || continue
+    # mise links "24" -> "24.24.0"; :A resolves it without a subprocess.
+    p=${p:A}
     p10k segment -s ${(U)tool} -f 66 -i "$icon" -t "${${p#*/installs/$tool/}%%/*}"
   done
 }

@@ -12,4 +12,7 @@ idiomatic_version_file_enable_tools = ["node", "python", "ruby", "go", "java"]
 status.missing_tools = "if_other_versions_installed"
 
 [tools]
-# Global defaults are added deliberately, e.g. `mise use -g node@24`.
+# Global defaults (used outside projects). Changed here in the repo, not with
+# `mise use -g`, because this file is managed by chezmoi. Installed only on
+# request: `mise install`.
+node = "24"
