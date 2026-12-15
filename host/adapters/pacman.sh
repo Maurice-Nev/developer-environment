@@ -13,5 +13,5 @@ adapter_pkg() {
 }
 
 adapter_install() {
-	as_root pacman -Sy --needed --noconfirm "$@"
+	as_root pacman -Sy --needed --noconfirm --quiet "$@"
 }

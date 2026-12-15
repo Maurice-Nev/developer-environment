@@ -1,0 +1,94 @@
+# ~/.zshrc - managed by chezmoi (developer-environment).
+# One file for the host and every distrobox; differences are detected at
+# runtime via $DEVENV_CONTEXT (see ~/.zshenv). Local, unmanaged additions go
+# into ~/.zshrc.local.
+
+# ---------------------------------------------------------------- instant prompt
+# p10k keeps its instant-prompt cache per context (host, dev, …) so the host
+# and the boxes do not overwrite each other's cached prompt. p10k reads
+# XDG_CACHE_HOME only while loading, so it is switched just for that part.
+typeset -g _devenv_p10k_cache="${XDG_CACHE_HOME:-$HOME/.cache}/p10k/$DEVENV_CONTEXT"
+typeset -g _devenv_saved_xdg_cache="${XDG_CACHE_HOME-}"
+[[ -d $_devenv_p10k_cache ]] || mkdir -p -- "$_devenv_p10k_cache"
+export XDG_CACHE_HOME="$_devenv_p10k_cache"
+if [[ -r "$XDG_CACHE_HOME/p10k-instant-prompt-${(%):-%n}.zsh" ]]; then
+  source "$XDG_CACHE_HOME/p10k-instant-prompt-${(%):-%n}.zsh"
+fi
+
+typeset -g _devenv_plugins="${XDG_DATA_HOME:-$HOME/.local/share}/zsh/plugins"
+source "$_devenv_plugins/powerlevel10k/powerlevel10k.zsh-theme"
+
+if [[ -n $_devenv_saved_xdg_cache ]]; then
+  export XDG_CACHE_HOME="$_devenv_saved_xdg_cache"
+else
+  unset XDG_CACHE_HOME
+fi
+unset _devenv_saved_xdg_cache
+
+# ---------------------------------------------------------------- options
+HISTFILE="${XDG_STATE_HOME:-$HOME/.local/state}/zsh/history"
+[[ -d ${HISTFILE:h} ]] || mkdir -p -- "${HISTFILE:h}"
+HISTSIZE=100000
+SAVEHIST=100000
+setopt extended_history hist_expire_dups_first hist_ignore_dups hist_ignore_space
+setopt hist_verify share_history
+setopt auto_cd auto_pushd pushd_ignore_dups pushd_silent
+setopt interactive_comments no_beep
+bindkey -e
+
+# ---------------------------------------------------------------- completion
+# One dump per context: boxes may have different completion functions.
+typeset -g _devenv_zcompdump="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump-$DEVENV_CONTEXT-$ZSH_VERSION"
+[[ -d ${_devenv_zcompdump:h} ]] || mkdir -p -- "${_devenv_zcompdump:h}"
+autoload -Uz compinit
+# Full security check at most once a day, otherwise trust the cached dump.
+() {
+  setopt local_options extended_glob
+  if [[ -e $1 && -z $1(#qN.mh+24) ]]; then
+    compinit -C -d "$1"
+  else
+    compinit -d "$1"
+  fi
+} "$_devenv_zcompdump"
+zstyle ':completion:*' menu select
+zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}'
+zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
+
+# ---------------------------------------------------------------- tools
+# Init scripts of mise, fzf and zoxide are cached per context and only
+# regenerated when the binary changes: no subprocesses on a normal start.
+_devenv_cached_init() {
+  local name=$1 bin=${commands[$1]}
+  shift
+  [[ -n $bin ]] || return 0
+  local file="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/init-$name-$DEVENV_CONTEXT.zsh"
+  if [[ ! -s $file || $bin -nt $file ]]; then
+    "$@" >| "$file" 2>/dev/null || { rm -f -- "$file"; return 1; }
+  fi
+  source "$file"
+}
+# mise switches runtime versions on cd; it never installs anything on its own
+# (auto_install = false in ~/.config/mise/config.toml).
+_devenv_cached_init mise mise activate zsh
+_devenv_cached_init fzf fzf --zsh
+_devenv_cached_init zoxide zoxide init zsh
+
+# ---------------------------------------------------------------- own config
+for _devenv_rc in "${XDG_CONFIG_HOME:-$HOME/.config}"/zsh/{aliases,functions}.zsh; do
+  [[ -r $_devenv_rc ]] && source "$_devenv_rc"
+done
+# Per-box overrides, e.g. ~/.config/zsh/box/dev.zsh
+_devenv_rc="${XDG_CONFIG_HOME:-$HOME/.config}/zsh/box/$DEVENV_CONTEXT.zsh"
+[[ -r $_devenv_rc ]] && source "$_devenv_rc"
+unset _devenv_rc
+
+[[ -r ~/.zshrc.local ]] && source ~/.zshrc.local
+
+# ---------------------------------------------------------------- plugins (last)
+source "$_devenv_plugins/zsh-autosuggestions/zsh-autosuggestions.zsh"
+ZSH_AUTOSUGGEST_STRATEGY=(history completion)
+# syntax-highlighting must be sourced after everything that defines widgets.
+source "$_devenv_plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
+
+# ---------------------------------------------------------------- prompt
+[[ -r ~/.p10k.zsh ]] && source ~/.p10k.zsh

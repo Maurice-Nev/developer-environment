@@ -14,5 +14,5 @@ adapter_pkg() {
 }
 
 adapter_install() {
-	as_root dnf install -y "$@"
+	as_root dnf install -y -q --setopt=install_weak_deps=False "$@"
 }

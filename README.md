@@ -1,0 +1,47 @@
+# developer-environment
+
+Meine reproduzierbare Entwicklungsumgebung: gleiche zsh/Powerlevel10k-Shell,
+Dotfiles, Runtimes (mise) und Dev-Boxen (Distrobox) auf jedem Linux-Rechner.
+Architektur und Entscheidungen: [docs/plan.md](docs/plan.md), [docs/decisions.md](docs/decisions.md).
+Stand der Arbeit: [docs/tasks.md](docs/tasks.md).
+
+## Neuer Rechner
+
+```bash
+mkdir -p ~/src/private && cd ~/src/private
+git clone https://github.com/Maurice-Nev/developer-environment.git
+cd developer-environment
+./bootstrap.sh            # fragt vor jeder Änderung nach
+```
+
+Was passiert, Stufe für Stufe (`./bootstrap.sh --stage host,userland,…`):
+
+| Stufe | Ergebnis |
+|---|---|
+| `host` | prüft Host-Vertrag (bash, git, curl, tar, zsh, fontconfig, podman/docker, distrobox) und installiert Fehlendes über den Paketmanager. Atomic-Systeme (Bazzite, Silverblue) werden nicht verändert, nur zsh darf nach Rückfrage gelayert werden |
+| `userland` | chezmoi, mise, fzf, zoxide und MesloLGS NF in festen Versionen nach `~/.local` (Checksumme geprüft), `dev` nach `~/.local/bin` |
+| `dotfiles` | `chezmoi init` (fragt Name, E-Mails, SSH-Keys) und `chezmoi apply`; vorhandene Dateien werden vorher nach `~/.local/state/devenv/backups/` gesichert |
+| `shell` | Login-Shell auf zsh (Rückfrage, braucht sudo) |
+
+Optionen: `--dry-run` zeigt nur an, `--yes` beantwortet alle Rückfragen mit ja.
+
+Danach von Hand:
+
+1. SSH-Keys aus dem Passwortmanager nach `~/.ssh` legen (`chmod 600`).
+2. Im Terminal die Schrift **MesloLGS NF** einstellen.
+3. Neu einloggen (Login-Shell) oder `zsh` starten.
+
+## Täglich
+
+- Dotfiles ändern: Datei unter `home/` bearbeiten → `chezmoi apply` → committen.
+  Oder `chezmoi edit ~/.zshrc`. Die Source ist dieses Repo.
+- Runtimes: `mise use node@24` im Projekt, `minstall` installiert, `mcurrent` zeigt an.
+  Es wird nie automatisch etwas installiert.
+- Git-Identität kommt aus dem Ordner: `~/src/private/…` bzw. `~/src/work/…`.
+
+## Tests
+
+```bash
+make check        # ShellCheck + zsh-Syntax (im Container)
+make test-hosts   # kompletter Bootstrap in frischen Fedora/Ubuntu/Arch-Containern, 2 Läufe
+```

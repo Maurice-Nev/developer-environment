@@ -1,0 +1,19 @@
+{{- /* Asked once on `chezmoi init`; answers live in ~/.config/chezmoi/chezmoi.toml, never in Git. */ -}}
+{{- $name := promptStringOnce . "name" "Git name" -}}
+{{- $emailPrivate := promptStringOnce . "email_private" "Git email for private repos" -}}
+{{- $emailWork := promptStringOnce . "email_work" "Git email for work repos (empty to reuse the private one)" "" -}}
+{{- $sshKeyPrivate := promptStringOnce . "ssh_key_private" "SSH key for private repos (file in ~/.ssh)" "id_ed25519" -}}
+{{- $sshKeyWork := promptStringOnce . "ssh_key_work" "SSH key for work repos (file in ~/.ssh)" "id_ed25519" -}}
+{{- $projectsDir := promptStringOnce . "projects_dir" "Projects directory, relative to $HOME" "src" -}}
+sourceDir = {{ .chezmoi.workingTree | quote }}
+
+[data]
+name = {{ $name | quote }}
+email_private = {{ $emailPrivate | quote }}
+email_work = {{ (or $emailWork $emailPrivate) | quote }}
+ssh_key_private = {{ $sshKeyPrivate | quote }}
+ssh_key_work = {{ $sshKeyWork | quote }}
+projects_dir = {{ $projectsDir | quote }}
+
+[diff]
+exclude = ["externals"]

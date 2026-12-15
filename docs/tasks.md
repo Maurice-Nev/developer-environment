@@ -6,19 +6,19 @@ Legende: `[ ]` offen · `[~]` in Arbeit · `[x]` erledigt
 
 ## Scheibe 1: Klonen, installieren, gleiche Shell auf dem Host
 
-- [~] 1.1 Repo-Grundgerüst: `git init`, `.gitignore`, `.chezmoiroot`, Ordner ✔ · offen: `Makefile` (`check`, `test`), README-Stub
-- [~] 1.2 (geschrieben, ungetestet) `lib/common.sh`: Logging, Rückfragen (`--yes`), `--dry-run`, OS-/Adapter-Erkennung, Backup-Helfer
-- [~] 1.3 (geschrieben, ungetestet: `host/host.sh`, `host/adapters/*.sh`) Host-Adapter `atomic`, `dnf`, `apt`, `pacman` + Prüfung des Host-Vertrags
-- [~] 1.4 (geschrieben, ungetestet) `host/userland.sh` + `host/versions.env`: chezmoi, mise, fzf, zoxide, Nerd Font (gepinnt, mit Checksumme)
-- [ ] 1.5 chezmoi-Source: `.chezmoiroot`, `.chezmoi.toml.tmpl` (Abfrage der Identitäten), `.chezmoiexternal.toml` (p10k + Plugins)
-- [ ] 1.6 zsh: `.zshrc` (Instant Prompt, Plugins, fzf, zoxide, mise, Box-Erkennung), Aliase, Funktionen
-- [ ] 1.7 `.p10k.zsh`: zweizeiliger Prompt mit allen gewünschten Segmenten
-- [ ] 1.8 Git: Basis-`.gitconfig` + `includeIf` für `private`/`work`, SSH-Config, ssh-agent
-- [ ] 1.9 mise: globale Config (kein Auto-Install, Idiomatic Files), `MISE_DATA_DIR` pro Plattform, Helfer
-- [ ] 1.10 `bootstrap.sh` + `bin/dev setup` (Stufen host/userland/dotfiles), Login-Shell mit Rückfrage
+- [x] 1.1 Repo-Grundgerüst, `Makefile` (`check`, `test-hosts`), README
+- [x] 1.2 `lib/common.sh`: Logging, Rückfragen (`--yes`), `--dry-run`, OS-/Adapter-Erkennung, Backup-Helfer
+- [x] 1.3 (atomic nur per Dry-Run auf Bazzite getestet) Host-Adapter `atomic`, `dnf`, `apt`, `pacman` + Prüfung des Host-Vertrags
+- [x] 1.4 `host/userland.sh` + `host/versions.env`: chezmoi, mise, fzf, zoxide, Nerd Font (gepinnt, mit Checksumme)
+- [x] 1.5 chezmoi-Source: `.chezmoiroot`, `.chezmoi.toml.tmpl` (Abfrage der Identitäten), `.chezmoiexternal.toml` (p10k + Plugins)
+- [x] 1.6 zsh: `.zshrc` (Instant Prompt, Plugins, fzf, zoxide, mise, Box-Erkennung), Aliase, Funktionen
+- [x] 1.7 `.p10k.zsh`: zweizeiliger Prompt mit allen gewünschten Segmenten
+- [x] 1.8 Git: Basis-`.gitconfig` + `includeIf` für `private`/`work`, SSH-Config, ssh-agent
+- [x] 1.9 mise: globale Config (kein Auto-Install, Idiomatic Files), `MISE_DATA_DIR` pro Plattform, Helfer
+- [x] 1.10 `bootstrap.sh` + `bin/dev setup` (Stufen host/userland/dotfiles), Login-Shell mit Rückfrage
 - [ ] 1.11 Migration auf diesem Rechner: bestehende `.bashrc`/`.gitconfig` sichern, nvm → mise (Node 20 + 24)
-- [ ] 1.12 Tests: bats-Unit-Tests, `make test-hosts` (Fedora/Ubuntu/Arch, zwei Läufe)
-- [ ] 1.13 Doku: README-Kapitel „Neuer Rechner“, `docs/decisions.md`
+- [~] 1.12 Tests: `make check` ✔, `make test-hosts` ✔ (Fedora/Ubuntu/Arch, 8/8 Checks) · offen: bats-Unit-Tests
+- [x] 1.13 Doku: README-Kapitel „Neuer Rechner“, `docs/decisions.md`
 - [ ] 1.14 **Abnahme:** echter Lauf auf diesem Rechner (nach Freigabe), Shell-Start < 100 ms
 
 ## Scheibe 2: Dev-Box und zentrales VS Code
@@ -57,7 +57,8 @@ Gepinnte chezmoi-Externals für `home/.chezmoiexternal.toml` (Archive von `githu
 | zsh-users/zsh-autosuggestions | v0.7.1 | `0df7affff21cd87ed298e6a3970ed08a1dd66a6efa676454ee5b091ad503badf` |
 | zsh-users/zsh-syntax-highlighting | 0.8.0 | `5981c19ebaab027e356fe1ee5284f7a021b89d4405cc53dc84b476c3aee9cc32` |
 
-Offene technische Punkte:
-- p10k Instant-Prompt-Cache (`$XDG_CACHE_HOME/p10k-instant-prompt-<user>.zsh`) wäre zwischen Host und Boxen geteilt. Lösung prüfen: Cache-Pfad pro Box trennen, ohne die anderen Caches zu trennen.
-- gitstatusd lädt p10k beim ersten Shell-Start herunter. Damit das nicht später passiert, soll `bootstrap.sh` nach `chezmoi apply` einmal `zsh -ic exit` ausführen.
-- chezmoi-Config: `sourceDir` auf den Repo-Root setzen (`.chezmoi.workingTree`) und mit `.chezmoiroot` im Container-Test verifizieren.
+Gelöste technische Punkte (siehe `docs/decisions.md`): p10k-Cache pro Kontext, gitstatusd-Warmup im Bootstrap, `sourceDir` über `.chezmoi.workingTree`.
+
+Für die echte Abnahme (1.14) auf Bazzite noch offen:
+- Der Bootstrap muss im eigenen Terminal laufen, weil `sudo usermod` ein Passwort braucht.
+- Die bestehende `~/.gitconfig` wird gesichert und ersetzt. Der gh-Credential-Helper nutzt jetzt `gh` aus dem PATH statt eines festen Brew-Pfads.

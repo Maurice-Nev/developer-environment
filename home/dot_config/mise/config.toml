@@ -1,0 +1,15 @@
+# Global mise config - managed by chezmoi (developer-environment).
+# Runtimes are only installed with an explicit `mise install` / `minstall`.
+
+[settings]
+auto_install = false
+not_found_auto_install = false
+exec_auto_install = false
+task.run_auto_install = false
+# Read existing version files of other tools (.nvmrc, .python-version, …).
+idiomatic_version_file_enable_tools = ["node", "python", "ruby", "go", "java"]
+# Never ask the network during prompt/cd hooks.
+status.missing_tools = "if_other_versions_installed"
+
+[tools]
+# Global defaults are added deliberately, e.g. `mise use -g node@24`.

@@ -103,7 +103,7 @@ userland_install_fonts() {
 	done
 	if ((missing)); then
 		if has fc-cache && ! is_dry_run; then fc-cache -f "$USERLAND_FONTS" >/dev/null 2>&1 || true; fi
-		log_ok "MesloLGS NF installed in $USERLAND_FONTS"
+		is_dry_run || log_ok "MesloLGS NF installed in $USERLAND_FONTS"
 	else
 		log_skip "MesloLGS NF already installed"
 	fi
@@ -120,7 +120,7 @@ userland_link_dev() {
 	fi
 	run mkdir -p "$USERLAND_BIN"
 	run ln -sfn "$target" "$link"
-	log_ok "dev -> $target"
+	is_dry_run || log_ok "dev -> $target"
 }
 
 userland_stage() {

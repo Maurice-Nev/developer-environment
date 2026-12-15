@@ -1,0 +1,8 @@
+# ~/.ssh/config - managed by chezmoi (developer-environment). No secrets here.
+# Machine-specific hosts go into ~/.ssh/config.d/*.conf (not managed).
+Include ~/.ssh/config.d/*.conf
+
+Host *
+	AddKeysToAgent yes
+	ServerAliveInterval 60
+	HashKnownHosts no

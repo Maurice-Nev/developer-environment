@@ -20,6 +20,7 @@ adapter_install() {
 	fi
 	log_warn "layering packages into the OS image: $* (a reboot is required afterwards)"
 	as_root rpm-ostree install --idempotent --allow-inactive "$@"
+	# shellcheck disable=SC2034 # read by host_stage in host.sh
 	DEVENV_REBOOT_REQUIRED=1
 }
 

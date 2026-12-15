@@ -1,0 +1,47 @@
+# ~/.zshenv - managed by chezmoi (developer-environment). Read by every zsh,
+# also non-interactive ones (scripts, VS Code server). Keep it fast and silent:
+# no subprocesses, no output.
+
+# Where am I? "host" or the distrobox name. Recomputed in every shell because
+# distrobox passes most host variables into the box.
+export DEVENV_CONTEXT="${CONTAINER_ID:-host}"
+
+# Platform key (<os-id>-<version>, e.g. fedora-44) without forking.
+() {
+  local id=linux ver=rolling line
+  if [[ -r /etc/os-release ]]; then
+    for line in "${(@f)$(</etc/os-release)}"; do
+      case $line in
+        (ID=*) id=${${line#ID=}//[\"\']/} ;;
+        (VERSION_ID=*) ver=${${line#VERSION_ID=}//[\"\']/} ;;
+      esac
+    done
+  fi
+  export DEVENV_PLATFORM="$id-$ver"
+}
+
+# Projects live outside the boxes, below $HOME (same path everywhere).
+export DEVENV_PROJECTS_DIR={{ .projects_dir | quote }}
+
+# Binary data is separated per platform; caches and configs are shared.
+export MISE_DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/mise/$DEVENV_PLATFORM"
+export CARGO_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/cargo/$DEVENV_PLATFORM"
+export RUSTUP_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/rustup/$DEVENV_PLATFORM"
+export GOPATH="${XDG_DATA_HOME:-$HOME/.local/share}/go/$DEVENV_PLATFORM"
+export GOMODCACHE="${XDG_CACHE_HOME:-$HOME/.cache}/go-mod"
+# gitstatusd (used by powerlevel10k) is a static binary: one shared cache.
+export GITSTATUS_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/gitstatus"
+
+typeset -U path PATH
+path=("$HOME/.local/bin" "$HOME/bin" "$CARGO_HOME/bin" "$GOPATH/bin" $path)
+
+# Homebrew (host only, appended so pinned tools in ~/.local/bin win).
+if [[ $DEVENV_CONTEXT == host && -d /home/linuxbrew/.linuxbrew ]]; then
+  export HOMEBREW_PREFIX=/home/linuxbrew/.linuxbrew
+  export HOMEBREW_CELLAR=$HOMEBREW_PREFIX/Cellar
+  export HOMEBREW_REPOSITORY=$HOMEBREW_PREFIX/Homebrew
+  path+=("$HOMEBREW_PREFIX/bin" "$HOMEBREW_PREFIX/sbin")
+fi
+
+export EDITOR="${EDITOR:-vi}"
+[[ -r ~/.zshenv.local ]] && source ~/.zshenv.local

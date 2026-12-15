@@ -6,9 +6,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 
 # Tools every host must provide. A container engine (podman or docker)
 # is checked separately.
-HOST_REQUIRED=(bash git curl tar gzip zsh distrobox)
+HOST_REQUIRED=(bash git curl tar gzip zsh fc-cache distrobox)
 # Nice to have; missing ones only produce a warning.
-HOST_OPTIONAL=(fc-cache chsh)
+HOST_OPTIONAL=()
 
 host_load_adapter() {
 	DEVENV_HOST_ADAPTER="$(detect_adapter)"

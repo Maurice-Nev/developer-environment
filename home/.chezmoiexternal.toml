@@ -1,0 +1,24 @@
+# Zsh plugins, pinned to release tags and verified by sha256.
+# No refreshPeriod: chezmoi only fetches again when the URL changes.
+# Update: change tag in url + checksum, then `chezmoi apply`.
+
+[".local/share/zsh/plugins/powerlevel10k"]
+type = "archive"
+url = "https://github.com/romkatv/powerlevel10k/archive/refs/tags/v1.21.0.tar.gz"
+checksum.sha256 = "352e277a60dbdda0a2005758b0c20b35e04a315b98f06bb8a75ef649e9b8c881"
+exact = true
+stripComponents = 1
+
+[".local/share/zsh/plugins/zsh-autosuggestions"]
+type = "archive"
+url = "https://github.com/zsh-users/zsh-autosuggestions/archive/refs/tags/v0.7.1.tar.gz"
+checksum.sha256 = "0df7affff21cd87ed298e6a3970ed08a1dd66a6efa676454ee5b091ad503badf"
+exact = true
+stripComponents = 1
+
+[".local/share/zsh/plugins/zsh-syntax-highlighting"]
+type = "archive"
+url = "https://github.com/zsh-users/zsh-syntax-highlighting/archive/refs/tags/0.8.0.tar.gz"
+checksum.sha256 = "5981c19ebaab027e356fe1ee5284f7a021b89d4405cc53dc84b476c3aee9cc32"
+exact = true
+stripComponents = 1

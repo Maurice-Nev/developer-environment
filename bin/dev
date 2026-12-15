@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# dev - developer environment CLI. See docs/plan.md.
+set -Eeuo pipefail
+
+_self="$(readlink -f "${BASH_SOURCE[0]}")"
+DEVENV_ROOT="$(cd "$(dirname "$_self")/.." && pwd)"
+export DEVENV_ROOT
+# shellcheck source=../lib/common.sh
+source "$DEVENV_ROOT/lib/common.sh"
+
+SETUP_STAGES=(host userland dotfiles shell)
+
+usage() {
+	cat <<USAGE
+Usage: dev [global options] <command> [args]
+
+Commands:
+  setup [--stage LIST]   prepare this machine (stages: ${SETUP_STAGES[*]})
+  help                   show this help
+
+Global options:
+  -y, --yes              answer yes to all confirmations
+  -n, --dry-run          only show what would be done
+USAGE
+}
+
+cmd_setup() {
+	local stages="" stage
+	while (($#)); do
+		case "$1" in
+		--stage) stages="${2:?--stage needs a value}"; shift 2 ;;
+		--stage=*) stages="${1#*=}"; shift ;;
+		-h | --help) usage; return 0 ;;
+		*) die "setup: unknown argument '$1'" ;;
+		esac
+	done
+	local -a selected=()
+	if [[ -z "$stages" ]]; then
+		selected=("${SETUP_STAGES[@]}")
+	else
+		IFS=',' read -r -a selected <<<"$stages"
+		for stage in "${selected[@]}"; do
+			[[ " ${SETUP_STAGES[*]} " == *" $stage "* ]] || die "unknown stage '$stage' (valid: ${SETUP_STAGES[*]})"
+		done
+	fi
+
+	# Load all stage implementations; each defines <name>_stage.
+	# shellcheck source=../host/host.sh
+	source "$DEVENV_ROOT/host/host.sh"
+	# shellcheck source=../host/userland.sh
+	source "$DEVENV_ROOT/host/userland.sh"
+	# shellcheck source=../lib/dotfiles.sh
+	source "$DEVENV_ROOT/lib/dotfiles.sh"
+
+	local rc
+	for stage in "${selected[@]}"; do
+		rc=0
+		"${stage}_stage" || rc=$?
+		case "$stage:$rc" in
+		*:0) ;;
+		host:2) log_warn "stopping: reboot required"; return 2 ;;
+		host:*) log_warn "host is incomplete; continuing with user-level stages" ;;
+		*) die "stage '$stage' failed" ;;
+		esac
+	done
+	log_step "Done"
+	is_dry_run && log_info "dry-run: nothing was changed"
+	return 0
+}
+
+main() {
+	while (($#)); do
+		case "$1" in
+		-y | --yes) DEVENV_YES=1; shift ;;
+		-n | --dry-run) DEVENV_DRY_RUN=1; shift ;;
+		-h | --help | help) usage; return 0 ;;
+		-*) die "unknown option '$1' (see dev help)" ;;
+		*) break ;;
+		esac
+	done
+	export DEVENV_YES DEVENV_DRY_RUN
+	local cmd="${1:-}"
+	[[ -n "$cmd" ]] || { usage; return 1; }
+	shift
+	case "$cmd" in
+	setup) cmd_setup "$@" ;;
+	*) die "unknown command '$cmd' (see dev help)" ;;
+	esac
+}
+
+main "$@"
