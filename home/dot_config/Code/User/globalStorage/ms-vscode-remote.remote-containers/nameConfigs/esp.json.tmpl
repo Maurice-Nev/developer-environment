@@ -1,0 +1,12 @@
+{{- /* Dev Containers "attach" settings for the box named esp: work as your
+       user (not root), zsh as terminal, box extensions as recommendation. */ -}}
+{
+  "remoteUser": {{ .chezmoi.username | quote }},
+  "extensions": {{ index .vscode.box_extensions "esp" | toJson }},
+  "settings": {
+    "terminal.integrated.defaultProfile.linux": "zsh",
+    "terminal.integrated.profiles.linux": {
+      "zsh": { "path": "/usr/bin/zsh", "args": ["-l"] }
+    }
+  }
+}

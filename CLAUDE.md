@@ -22,8 +22,8 @@ Neuer Linux-Rechner → `git clone` → `./bootstrap.sh`. Danach ist alles wie a
 - Pfad-Falle: Auf dem Host ist `/home` → `/var/home`, in Boxen ist `/home/maurice` ein echter Ordner. Claude-Sessions aus Host-Zeiten liegen unter dem `/var/home/...`-Pfad: `cd /var/home/maurice/src/...` und dann `claude --resume`.
 
 ## Aufbau
-- `bootstrap.sh` → `bin/dev setup` (Stufen: host, userland, dotfiles, shell, git, vscode)
-- `lib/` (common, dotfiles, gitprofiles, boxes, vscode), `host/` (Adapter atomic/dnf/apt/pacman, userland.sh, versions.env)
+- `bootstrap.sh` → `bin/dev setup` (Stufen: host, userland, dotfiles, shell, git, usb, vscode)
+- `lib/` (common, dotfiles, gitprofiles, boxes, vscode, usb), `host/` (Adapter atomic/dnf/apt/pacman, userland.sh, versions.env)
 - `home/` = chezmoi-Source (`.chezmoiroot`); Daten in `home/.chezmoidata/` (z. B. `vscode.yaml`: Settings und Extensions)
 - `images/<name>/Containerfile`, `boxes/distrobox.ini`
 - `tests/hosts/run.sh`, `Makefile`
@@ -32,18 +32,18 @@ Neuer Linux-Rechner → `git clone` → `./bootstrap.sh`. Danach ist alles wie a
 Fertig und auf diesem Rechner im Einsatz:
 - Bootstrap, gleiche Shell, Git-Profile
 - mise: Node 20 und 24, nvm entfernt
-- Boxen `dev` und `vscode`, `code .` mit Attach, Extensions pro Box per `dev setup --stage vscode`
+- Boxen `dev`, `esp` und `vscode`, `code .` mit Attach, Extensions pro Box per `dev setup --stage vscode`
 - Copilot aus
 
 Bekannte Probleme:
 - Die Claude-Code-Extension lädt im angehängten VS Code nicht (leeres Panel). Sie ist aus den Box-Extensions entfernt. In der Box stattdessen die CLI `claude` nutzen.
 - Die zsh-Startzeit ohne Terminal liegt bei ca. 0,16 s; im Terminal kaschiert das der Instant Prompt.
 
-## Nächster Schritt: Box `esp` (vom Nutzer bestätigt)
-Eigene Box für ESP-Entwicklung (PlatformIO, Wokwi):
-1. `images/esp/Containerfile`: Basis wie `dev`, dazu python3, PlatformIO-Abhängigkeiten, usbutils.
-2. `[esp]` in `boxes/distrobox.ini`. USB/Seriell: `/dev` ist in Distrobox geteilt. Zugriff auf `/dev/ttyUSB*`/`ttyACM*` braucht `--group-add keep-groups` (`additional_flags`) und auf dem Host passende udev-Regeln bzw. die Gruppe `dialout`. Test mit angestecktem Board.
-3. Extensions pro Box trennen. `vscode.yaml` bekommt Listen pro Box (`dev`: Python, Pylance, debugpy, Python Envs, Container Tools; `esp`: PlatformIO, Wokwi, C/C++). Problem: `~/.vscode-server` liegt im geteilten Home, also sähe jede Box alle Extensions. Lösung prüfen: eigenes Server-/Extensions-Verzeichnis pro Box (z. B. per Attach-Config oder `remote.SSH`-ähnlicher Einstellung für Dev Containers), sonst eigenes Home für `esp`.
-4. Attach-Config `nameConfigs/esp.json` analog zu `dev.json`, `dev setup --stage vscode` pro Box.
+## Box `esp` (2026-12-16)
+- `images/esp/Containerfile` (FROM devenv-dev:current, dazu python3, usbutils, picocom), `[esp]` in `boxes/distrobox.ini`.
+- USB: Setup-Stufe `usb` installiert die PlatformIO-udev-Regeln (gepinnt in `host/versions.env`) nach `/etc/udev/rules.d`. Sie braucht sudo und muss auf dem Host laufen.
+- Extensions pro Box in `home/.chezmoidata/vscode.yaml` (`box_extensions`), installiert mit `dev setup --stage vscode` über `podman exec` (funktioniert auch aus Boxen).
+- Offen ist die Abnahme: ESP-Projekt bauen und über USB flashen (Board anstecken, `dev enter esp`, `code .`).
 
-Danach: `dev doctor` (Scheibe 3.4), bats-Tests, VM-Abnahme, Terminal-Emulator-Entscheidung (siehe `docs/tasks.md`).
+## Danach
+`dev doctor` (Scheibe 3.4), bats-Tests, VM-Abnahme, Terminal-Emulator-Entscheidung (siehe `docs/tasks.md`).

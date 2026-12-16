@@ -8,7 +8,7 @@ export DEVENV_ROOT
 # shellcheck source=../lib/common.sh
 source "$DEVENV_ROOT/lib/common.sh"
 
-SETUP_STAGES=(host userland dotfiles shell git vscode)
+SETUP_STAGES=(host userland dotfiles shell git usb vscode)
 
 usage() {
 	cat <<USAGE
@@ -65,6 +65,8 @@ cmd_setup() {
 	source "$DEVENV_ROOT/lib/gitprofiles.sh"
 	# shellcheck source=../lib/vscode.sh
 	source "$DEVENV_ROOT/lib/vscode.sh"
+	# shellcheck source=../lib/usb.sh
+	source "$DEVENV_ROOT/lib/usb.sh"
 
 	local rc
 	for stage in "${selected[@]}"; do

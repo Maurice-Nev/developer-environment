@@ -13,17 +13,22 @@ vscode:
     dev.containers.dockerPath: podman
     terminal.integrated.fontFamily: "'MesloLGS NF'"
 
-  # Installed automatically in the boxes VS Code attaches to (language
-  # servers, linters, debuggers - they run where the code is).
-  remote_extensions:
-    - ms-python.python
-    - ms-python.vscode-pylance
-    - ms-python.debugpy
-    - ms-python.vscode-python-envs
-    - ms-vscode.cpptools
-    - ms-azuretools.vscode-containers
-    - platformio.platformio-ide
-    - wokwi.wokwi-vscode
+  # Extensions per box (language servers, linters, debuggers - they run
+  # where the code is). Installed with `dev setup --stage vscode`.
+  # All boxes share ~/.vscode-server (shared home), so the files are shared;
+  # these extensions only activate in matching projects (e.g. PlatformIO only
+  # where a platformio.ini exists).
+  box_extensions:
+    dev:
+      - ms-python.python
+      - ms-python.vscode-pylance
+      - ms-python.debugpy
+      - ms-python.vscode-python-envs
+      - ms-azuretools.vscode-containers
+    esp:
+      - platformio.platformio-ide
+      - wokwi.wokwi-vscode
+      - ms-vscode.cpptools
 
   # Installed in the central VS Code itself (UI side: remote tooling,
   # themes, keymaps).

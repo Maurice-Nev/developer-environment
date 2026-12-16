@@ -9,5 +9,7 @@
 {{- range $key, $value := .vscode.settings -}}
 {{-   $settings = setValueAtPath (list $key) $value $settings -}}
 {{- end -}}
-{{- $settings = setValueAtPath (list "dev.containers.defaultExtensions") .vscode.remote_extensions $settings -}}
+{{- /* defaultExtensions has no effect on attached containers; extensions are
+       installed per box by `dev setup --stage vscode`. Remove the old key. */ -}}
+{{- $settings = omit $settings "dev.containers.defaultExtensions" -}}
 {{- toPrettyJson "    " $settings }}

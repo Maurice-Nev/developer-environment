@@ -1,9 +1,8 @@
 {{- /* Dev Containers "attach" settings for the box named dev: work as your
-       user (not root), zsh as terminal, and install the remote extensions
-       from .chezmoidata/vscode.yaml (missing ones are installed on attach). */ -}}
+       user (not root), zsh as terminal, box extensions as recommendation. */ -}}
 {
   "remoteUser": {{ .chezmoi.username | quote }},
-  "extensions": {{ .vscode.remote_extensions | toJson }},
+  "extensions": {{ index .vscode.box_extensions "dev" | toJson }},
   "settings": {
     "terminal.integrated.defaultProfile.linux": "zsh",
     "terminal.integrated.profiles.linux": {

@@ -14,9 +14,9 @@ VSCODE_BOX="${DEVENV_VSCODE_BOX:-vscode}"
 
 _vscode_cli() {
 	if has podman && podman container exists "$VSCODE_BOX" 2>/dev/null; then
-		distrobox enter "$VSCODE_BOX" -- code "$@"
-	elif has code; then
-		code "$@"
+		_box_exec "$VSCODE_BOX" /usr/bin/code "$@"
+	elif [[ -x /usr/bin/code ]] && ! in_container; then
+		/usr/bin/code "$@"
 	else
 		return 127
 	fi
@@ -27,9 +27,18 @@ _vscode_list() {
 		"{{ range .vscode.$1 }}{{ . }}{{ \"\\n\" }}{{ end }}" 2>/dev/null
 }
 
+# _box_exec BOX CMD...: run as the user inside BOX (starts it if needed).
+# Uses podman directly, so it works from the host and from inside a box.
+_box_exec() {
+	local box="$1"
+	shift
+	podman start "$box" >/dev/null 2>&1 || true
+	podman exec -u "$(id -un)" -e HOME="$HOME" -w "$HOME" "$box" "$@"
+}
+
 vscode_remote_extensions() {
-	log_step "VS Code: extensions in the boxes"
-	local server box="${DEVENV_DEFAULT_BOX:-dev}" installed ext
+	log_step "VS Code: extensions per box"
+	local server line box ext current="" installed=""
 	# shellcheck disable=SC2012 # commit-hash dirs, newest first by mtime
 	server="$(ls -td "$HOME"/.vscode-server/bin/*/ 2>/dev/null | head -n1)"
 	if [[ -z "$server" ]]; then
@@ -37,19 +46,24 @@ vscode_remote_extensions() {
 		return 0
 	fi
 	server="${server}bin/code-server"
-	if ! has podman || ! podman container exists "$box" 2>/dev/null; then
-		log_skip "box '$box' does not exist"
-		return 0
-	fi
-	installed="$(distrobox enter "$box" -- "$server" --list-extensions 2>/dev/null || true)"
-	while IFS= read -r ext; do
+	# shellcheck disable=SC2016 # chezmoi template, not shell expansion
+	while read -r box ext; do
 		[[ -n "$ext" ]] || continue
-		if grep -qix "$ext" <<<"$installed"; then
-			log_skip "$ext"
-		else
-			run distrobox enter "$box" -- "$server" --install-extension "$ext" >/dev/null && log_ok "$ext installed"
+		if ! podman container exists "$box" 2>/dev/null; then
+			log_skip "$box: box does not exist ($ext)"
+			continue
 		fi
-	done < <(_vscode_list remote_extensions)
+		if [[ "$box" != "$current" ]]; then
+			current="$box"
+			installed="$(_box_exec "$box" "$server" --list-extensions 2>/dev/null || true)"
+		fi
+		if grep -qix "$ext" <<<"$installed"; then
+			log_skip "$box: $ext"
+		else
+			run _box_exec "$box" "$server" --install-extension "$ext" >/dev/null && log_ok "$box: $ext installed"
+		fi
+	done < <("${USERLAND_BIN:-$HOME/.local/bin}/chezmoi" execute-template \
+		'{{ range $box, $exts := .vscode.box_extensions }}{{ range $exts }}{{ $box }} {{ . }}{{ "\n" }}{{ end }}{{ end }}' 2>/dev/null)
 	return 0
 }
 
