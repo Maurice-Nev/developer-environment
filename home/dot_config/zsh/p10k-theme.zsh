@@ -61,6 +61,10 @@ typeset -g POWERLEVEL9K_COMMAND_EXECUTION_TIME_FOREGROUND=$devenv_c[yellow]
 typeset -g POWERLEVEL9K_BACKGROUND_JOBS_BACKGROUND=$devenv_c[surface]
 typeset -g POWERLEVEL9K_BACKGROUND_JOBS_FOREGROUND=$devenv_c[teal]
 
+# Missing runtime (own segment): dim amber, dark text.
+typeset -g POWERLEVEL9K_DEVENV_MISSING_BACKGROUND=$devenv_c[yellow]
+typeset -g POWERLEVEL9K_DEVENV_MISSING_FOREGROUND=$devenv_c[base]
+
 # Runtimes from mise (own segment) and the box name.
 typeset -g POWERLEVEL9K_DEVENV_RUNTIMES_BACKGROUND=$devenv_c[lavender]
 typeset -g POWERLEVEL9K_DEVENV_RUNTIMES_FOREGROUND=$devenv_c[red]

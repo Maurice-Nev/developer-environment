@@ -20,10 +20,38 @@ function prompt_devenv_runtimes() {
   done
 }
 
+# devenv_missing: runtimes this directory asks for that are not installed
+# (".nvmrc says 18, but no node 18"). Checked with mise on cd and after
+# commands that install runtimes (prep, minstall, mise …), not on every
+# prompt, so drawing the prompt stays free of subprocesses.
+typeset -g _devenv_missing=""
+_devenv_missing_update() {
+  (( $+functions[_proj_missing] )) || return 0
+  _devenv_missing=${(j: :)${(f)"$(_proj_missing)"}}
+}
+_devenv_missing_preexec() {
+  [[ $1 == (prep|minstall|mise|mupgrade)(| *) ]] && typeset -g _devenv_missing_dirty=1
+}
+_devenv_missing_precmd() {
+  (( ${_devenv_missing_dirty:-0} )) || return 0
+  _devenv_missing_dirty=0
+  _devenv_missing_update
+}
+autoload -Uz add-zsh-hook
+add-zsh-hook chpwd _devenv_missing_update
+add-zsh-hook preexec _devenv_missing_preexec
+add-zsh-hook precmd _devenv_missing_precmd
+_devenv_missing_update
+
+function prompt_devenv_missing() {
+  [[ -n $_devenv_missing ]] || return
+  p10k segment -b 3 -f 0 -i '⚠' -t "${_devenv_missing//@/ } → prep"
+}
+
 # Ensure our segments are on the first line of the right prompt.
 () {
   local seg idx
-  for seg in devenv_runtimes kubecontext toolbox; do
+  for seg in devenv_missing devenv_runtimes kubecontext toolbox; do
     (( ${POWERLEVEL9K_RIGHT_PROMPT_ELEMENTS[(Ie)$seg]} )) && continue
     idx=${POWERLEVEL9K_RIGHT_PROMPT_ELEMENTS[(i)newline]}
     POWERLEVEL9K_RIGHT_PROMPT_ELEMENTS[idx,idx-1]=($seg)
