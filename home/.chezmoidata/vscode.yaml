@@ -1,6 +1,11 @@
 # VS Code: managed settings and extensions. Edit here, then `chezmoi apply`
 # (settings) and `dev setup --stage vscode` (install local extensions).
 vscode:
+  # Window transparency (GNOME has no per-window opacity for Wayland apps):
+  # x11_window runs VS Code through XWayland so the GlassIt extension can set
+  # the opacity via xprop. Text may look softer with fractional scaling.
+  # Off: x11_window: false (then `dev setup --stage vscode`, restart VS Code).
+  x11_window: true
   # Merged into ~/.config/Code/User/settings.json. Only these keys are
   # managed; everything else you change in VS Code stays untouched.
   settings:
@@ -25,6 +30,10 @@ vscode:
     material-icon-theme.saturation: 0.55
     material-icon-theme.opacity: 0.9
     material-icon-theme.files.color: "#8f949b"
+
+    # Opacity of the whole window (GlassIt, 1-255): 240 = 94 %. Needs
+    # x11_window (above). Ctrl+Alt+Z / Ctrl+Alt+C change it on the fly.
+    glassit.alpha: 240
 
     # Theme: VS Code's default "Dark 2026" (1.151+), one step darker, with
     # crimson accents and terminal colors matching the prompt
@@ -150,3 +159,4 @@ vscode:
     - ms-vscode-remote.remote-ssh
     - ms-vscode-remote.remote-ssh-edit
     - pkief.material-icon-theme
+    - s-nlf-fh.glassit

@@ -90,8 +90,30 @@ vscode_hide_host_install() {
 	return 0
 }
 
+# Menu entries exported from the vscode box start /usr/share/code/code
+# directly; add or remove the XWayland flag there (vscode.x11_window).
+vscode_desktop_flags() {
+	local apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications" want f changed=0
+	want="$("${USERLAND_BIN:-$HOME/.local/bin}/chezmoi" execute-template '{{ .vscode.x11_window }}' 2>/dev/null || echo false)"
+	log_step "VS Code: window mode ($([[ "$want" == true ]] && echo "XWayland, for opacity" || echo native))"
+	for f in "$apps/$VSCODE_BOX"-*.desktop; do
+		[[ -f "$f" ]] || continue
+		if [[ "$want" == true ]] && ! grep -q -- '/usr/share/code/code --ozone-platform=x11' "$f"; then
+			run sed -i 's#/usr/share/code/code #/usr/share/code/code --ozone-platform=x11 #' "$f" && changed=1
+		elif [[ "$want" != true ]] && grep -q -- '--ozone-platform=x11' "$f"; then
+			run sed -i 's# --ozone-platform=x11##' "$f" && changed=1
+		fi
+	done
+	if ((changed)); then
+		log_ok "menu entries updated; close all VS Code windows and start it again"
+	else
+		log_skip "menu entries already match"
+	fi
+}
+
 vscode_stage() {
 	vscode_hide_host_install
+	vscode_desktop_flags
 	vscode_local_extensions
 	vscode_remote_extensions
 }

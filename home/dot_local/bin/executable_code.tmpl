@@ -5,12 +5,16 @@
 #   host:        start the central VS Code
 #   vscode box:  the real binary
 #   other boxes: /usr/local/bin/code attaches the central VS Code to the box
+# vscode.x11_window (home/.chezmoidata/vscode.yaml) runs it through XWayland,
+# needed for window opacity on GNOME.
 box="${DEVENV_VSCODE_BOX:-vscode}"
+flags="{{ if .vscode.x11_window }}--ozone-platform=x11{{ end }}"
 case "${CONTAINER_ID:-}" in
 "") if command -v podman >/dev/null 2>&1 && podman container exists "$box" 2>/dev/null; then
 	exec distrobox enter "$box" -- code "$@"
 fi
 	exec /usr/bin/code "$@" ;;
-"$box") exec /usr/bin/code "$@" ;;
+# shellcheck disable=SC2086 # flags: zero or one word
+"$box") exec /usr/bin/code $flags "$@" ;;
 *) exec /usr/local/bin/code "$@" ;;
 esac
