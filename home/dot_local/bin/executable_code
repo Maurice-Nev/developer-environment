@@ -1,0 +1,16 @@
+#!/bin/sh
+# `code` everywhere means the central VS Code (box "vscode") - managed by
+# chezmoi (developer-environment). A VS Code that came with the host OS is
+# never started by accident.
+#   host:        start the central VS Code
+#   vscode box:  the real binary
+#   other boxes: /usr/local/bin/code attaches the central VS Code to the box
+box="${DEVENV_VSCODE_BOX:-vscode}"
+case "${CONTAINER_ID:-}" in
+"") if command -v podman >/dev/null 2>&1 && podman container exists "$box" 2>/dev/null; then
+	exec distrobox enter "$box" -- code "$@"
+fi
+	exec /usr/bin/code "$@" ;;
+"$box") exec /usr/bin/code "$@" ;;
+*) exec /usr/local/bin/code "$@" ;;
+esac

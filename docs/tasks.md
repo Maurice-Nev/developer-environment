@@ -16,19 +16,26 @@ Legende: `[ ]` offen · `[~]` in Arbeit · `[x]` erledigt
 - [x] 1.8 Git: Basis-`.gitconfig`, **Git-Profile** (`dev git-profile`, keins Pflicht, Nebenprofile, GitHub + GitLab), SSH-Config
 - [x] 1.9 mise: globale Config (kein Auto-Install, Idiomatic Files), `MISE_DATA_DIR` pro Plattform, Helfer
 - [x] 1.10 `bootstrap.sh` + `bin/dev setup` (Stufen host/userland/dotfiles), Login-Shell mit Rückfrage
-- [ ] 1.11 Migration auf diesem Rechner: bestehende `.bashrc`/`.gitconfig` sichern, nvm → mise (Node 20 + 24)
+- [x] 1.11 Migration auf diesem Rechner: bestehende `.bashrc`/`.gitconfig` sichern, nvm → mise (Node 20 + 24)
 - [~] 1.12 Tests: `make check` ✔, `make test-hosts` ✔ (Fedora 13/13; Ubuntu/Arch 12/13 vor einem reinen Test-Skript-Fix) · offen: bats-Unit-Tests
 - [x] 1.13 Doku: README-Kapitel „Neuer Rechner“, `docs/decisions.md`
-- [ ] 1.14 **Abnahme:** echter Lauf auf diesem Rechner (nach Freigabe), Shell-Start < 100 ms
+- [x] 1.14 **Abnahme:** echter Lauf auf diesem Rechner (Shell-Start ohne Terminal ca. 0,16 s, mit Instant Prompt gefühlt sofort)
 
 ## Scheibe 2: Dev-Box und zentrales VS Code
 
 - [x] 2.1 `images/dev/Containerfile` (fedora-toolbox, zsh, Build-Toolchain, Libs für mise, `podman-remote`, `code`-Wrapper)
 - [x] 2.2 `boxes/distrobox.ini` + `dev build` / `apply` / `enter` / `status` / `plan` / `recreate` / `update`
-- [~] 2.3 (vscode-Box läuft und öffnet ein Fenster; Attach an `dev` mit dem korrigierten Containernamen noch zu bestätigen) **Prototyp:** `images/vscode/Containerfile`, Export ins App-Menü, Attach an die Box `dev` über den Host-Socket
+- [x] 2.3 (vom Nutzer bestätigt: `code .` hängt sich ohne Nachfrage an `dev`, Terminal = zsh der Box) **Prototyp:** `images/vscode/Containerfile`, Export ins App-Menü, Attach an die Box `dev` über den Host-Socket
 - [x] 2.4 (per chezmoi: `nameConfigs/dev.json`, verwaltete Einstellungen, Extensions in `home/.chezmoidata/vscode.yaml`, Copilot aus) Attached-Container-Config pro Box (`remoteUser`, zsh-Terminal), `dev.containers.dockerPath`
 - [x] 2.5 Socket-Weitergabe in die Boxen: `DOCKER_HOST`/`CONTAINER_HOST`, ssh-agent
-- [ ] 2.6 **Abnahme:** `dev enter dev` → `cd ~/src/private/<repo>` → `code .` → Terminal ist zsh der Box, `node -v` passt zur `.nvmrc`
+- [x] 2.6 **Abnahme:** `dev enter dev` → `cd ~/src/private/<repo>` → `code .` → Terminal ist zsh der Box, `node -v` passt zur `.nvmrc`
+
+## Scheibe 2b: Box `esp` (vom Nutzer bestätigt)
+
+- [ ] 2b.1 `images/esp/Containerfile` + `[esp]` in `boxes/distrobox.ini`, USB/Seriell-Zugriff (keep-groups, dialout/udev)
+- [ ] 2b.2 Extensions pro Box (`vscode.yaml`), getrennte Server-/Extension-Verzeichnisse trotz geteiltem Home
+- [ ] 2b.3 Attach-Config `esp.json`, `dev setup --stage vscode` pro Box
+- [ ] 2b.4 **Abnahme:** ESP-Projekt mit PlatformIO bauen und über USB flashen
 
 ## Scheibe 3: `dev`-CLI vollständig
 

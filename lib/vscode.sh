@@ -53,7 +53,31 @@ vscode_remote_extensions() {
 	return 0
 }
 
+# Hide a VS Code that ships with the host OS (e.g. Bazzite-DX) from the app
+# menu, so only the central one is used. It cannot be uninstalled from an
+# image-based OS; a user-level desktop entry with Hidden=true overrides it.
+vscode_hide_host_install() {
+	local apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications" f name
+	for f in /usr/share/applications/com.microsoft.VSCode.desktop \
+		/usr/share/applications/com.microsoft.VSCode.UrlHandler.desktop \
+		/usr/share/applications/code.desktop; do
+		[[ -e "$f" ]] || continue
+		name="${f##*/}"
+		if [[ -f "$apps/$name" ]] && grep -qx 'Hidden=true' "$apps/$name"; then
+			log_skip "host VS Code entry $name already hidden"
+			continue
+		fi
+		run mkdir -p "$apps"
+		if ! is_dry_run; then
+			printf '[Desktop Entry]\nType=Application\nName=Visual Studio Code (host, hidden by devenv)\nHidden=true\n' >"$apps/$name"
+		fi
+		log_ok "hid host VS Code entry $name"
+	done
+	return 0
+}
+
 vscode_stage() {
+	vscode_hide_host_install
 	vscode_local_extensions
 	vscode_remote_extensions
 }
