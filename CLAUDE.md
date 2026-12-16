@@ -34,6 +34,7 @@ Fertig und auf diesem Rechner im Einsatz:
 - mise: Node 20 und 24, nvm entfernt
 - Boxen `dev`, `esp` und `vscode`, `code .` mit Attach, Extensions pro Box per `dev setup --stage vscode`
 - Copilot aus
+- Prompt: p10k rainbow mit runden Kanten, ruhige Pastellfarben; Palette in `home/dot_config/zsh/p10k-theme.zsh`
 - `dev doctor` (read-only Gesamtcheck mit Fix-Hinweisen), bats-Unit-Tests
 - VS Code schreibt seinen Git-Credential-Helper nach `/etc/gitconfig` der Box statt ins geteilte `~/.gitconfig` (`dev.containers.gitCredentialHelperConfigLocation: system`)
 
@@ -48,4 +49,4 @@ Bekannte Probleme:
 - Offen ist die Abnahme: ESP-Projekt bauen und über USB flashen (Board anstecken, `dev enter esp`, `code .`).
 
 ## Danach
-p10k-Design überarbeiten (Nutzer findet „lean“ nicht schön, will andere Farben), VM-Abnahme, Terminal-Emulator-Entscheidung (siehe `docs/tasks.md`).
+VM-Abnahme, Terminal-Emulator-Entscheidung (siehe `docs/tasks.md`).
