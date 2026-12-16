@@ -47,7 +47,7 @@ Bekannte Probleme:
 ## Box `esp` (2026-12-16)
 - `images/esp/Containerfile` (FROM devenv-dev:current, dazu python3, usbutils, picocom), `[esp]` in `boxes/distrobox.ini`.
 - USB: Setup-Stufe `usb` installiert die PlatformIO-udev-Regeln (gepinnt in `host/versions.env`) nach `/etc/udev/rules.d`. Sie braucht sudo und muss auf dem Host laufen.
-- Extensions pro Box in `home/.chezmoidata/vscode.yaml` (`box_extensions`), installiert mit `dev setup --stage vscode` über `podman exec` (funktioniert auch aus Boxen).
+- Extensions pro Box in `home/.chezmoidata/vscode.yaml` (`box_extensions`), installiert mit `dev setup --stage vscode` über `podman exec` (funktioniert auch aus Boxen). `esp` hat ein eigenes `~/.vscode-server` (Volume in `boxes/distrobox.ini`, Host-Seite `~/.local/share/devenv/vscode-server/esp`), `dev` nutzt das gemeinsame.
 - Offen ist die Abnahme: ESP-Projekt bauen und über USB flashen (Board anstecken, `dev enter esp`, `code .`).
 
 ## Danach

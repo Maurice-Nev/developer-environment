@@ -38,25 +38,27 @@ _box_exec() {
 
 vscode_remote_extensions() {
 	log_step "VS Code: extensions per box"
-	local server line box ext current="" installed=""
-	# shellcheck disable=SC2012 # commit-hash dirs, newest first by mtime
-	server="$(ls -td "$HOME"/.vscode-server/bin/*/ 2>/dev/null | head -n1)"
-	if [[ -z "$server" ]]; then
-		log_skip "VS Code was not attached to a box yet; open it once (code . in a box), then re-run"
-		return 0
-	fi
-	server="${server}bin/code-server"
+	local box ext current="" server="" installed=""
 	# shellcheck disable=SC2016 # chezmoi template, not shell expansion
 	while read -r box ext; do
 		[[ -n "$ext" ]] || continue
-		if ! podman container exists "$box" 2>/dev/null; then
-			log_skip "$box: box does not exist ($ext)"
-			continue
-		fi
 		if [[ "$box" != "$current" ]]; then
-			current="$box"
+			current="$box" server="" installed=""
+			if ! podman container exists "$box" 2>/dev/null; then
+				log_skip "$box: box does not exist"
+				continue
+			fi
+			# Each box may have its own ~/.vscode-server (volume in distrobox.ini).
+			# shellcheck disable=SC2016 # expanded inside the box
+			server="$(_box_exec "$box" sh -c 'ls -td "$HOME"/.vscode-server/bin/*/ 2>/dev/null | head -n1')"
+			if [[ -z "$server" ]]; then
+				log_skip "$box: VS Code was not attached yet (dev enter $box, code .), then re-run"
+				continue
+			fi
+			server="${server}bin/code-server"
 			installed="$(_box_exec "$box" "$server" --list-extensions 2>/dev/null || true)"
 		fi
+		[[ -n "$server" ]] || continue
 		if grep -qix "$ext" <<<"$installed"; then
 			log_skip "$box: $ext"
 		else

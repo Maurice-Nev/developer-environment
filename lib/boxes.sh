@@ -107,6 +107,33 @@ box_get() {
 	return 1
 }
 
+# box_volumes BOX: host side of every volume= of BOX, with $HOME expanded
+# (distrobox assemble expands it the same way).
+box_volumes() {
+	local box="$1" line section="" src
+	while IFS= read -r line; do
+		if [[ "$line" =~ ^\[([A-Za-z0-9_.-]+)\]$ ]]; then
+			section="${BASH_REMATCH[1]}"
+		elif [[ "$section" == "$box" && "$line" == volume=* ]]; then
+			src="${line#volume=}"
+			src="${src%%:*}"
+			src="${src//\$\{HOME\}/$HOME}"
+			src="${src//\$HOME/$HOME}"
+			printf '%s\n' "$src"
+		fi
+	done <"$BOXES_INI"
+	return 0
+}
+
+# _box_create BOX: create host directories for its volumes, then assemble.
+_box_create() {
+	local box="$1" dir
+	while IFS= read -r dir; do
+		[[ -n "$dir" && ! -e "$dir" ]] && run mkdir -p "$dir"
+	done < <(box_volumes "$box")
+	run distrobox assemble create --file "$BOXES_INI" --name "$box"
+}
+
 box_require() {
 	box_names | grep -qx "$1" || die "unknown box '$1' (defined: $(box_names | tr '\n' ' '))"
 }
@@ -168,7 +195,7 @@ boxes_apply() {
 		case "$check" in
 		missing)
 			if confirm "create box '$box' from $(box_get "$box" image)?"; then
-				run distrobox assemble create --file "$BOXES_INI" --name "$box"
+				_box_create "$box"
 			fi
 			;;
 		no-image) log_warn "$box: image $(box_get "$box" image) not built - run: dev build $box" ;;
@@ -189,5 +216,5 @@ box_recreate() {
 		run distrobox stop --yes "$box" >/dev/null 2>&1 || true
 		run distrobox rm --force "$box"
 	fi
-	run distrobox assemble create --file "$BOXES_INI" --name "$box"
+	_box_create "$box"
 }

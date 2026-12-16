@@ -66,3 +66,10 @@ localhost/devenv-dev:20260102-0000" ]
 	[[ "$output" == *"20260101-0000"* ]]
 	[ ! -e "$FAKE_ENGINE_DIR/calls" ]
 }
+
+@test "box_volumes expands \$HOME and only lists the box's own volumes" {
+	run lib boxes.sh box_volumes esp
+	[ "$output" = "$HOME/.local/share/devenv/vscode-server/esp" ]
+	run lib boxes.sh box_volumes dev
+	[ -z "$output" ]
+}
