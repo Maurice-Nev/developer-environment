@@ -28,5 +28,20 @@ case "$1 $2" in
 	esac
 	;;
 "container exists") [[ -f "$d/containers/$3" ]] ;;
+"ps -a")
+	for f in "$d"/containers/*; do
+		[[ -e "$f" ]] || continue
+		read -r id _ <"$f"
+		echo "${id#sha256:}"
+	done
+	;;
+"images --format")
+	# images --format '{{.Repository}}:{{.Tag}} {{.ID}}' REPO
+	for f in "$d"/images/"${4//\//_}":*; do
+		[[ -e "$f" ]] || continue
+		ref="${f##*/}"
+		printf '%s %s\n' "${ref//_//}" "$(cat "$f")"
+	done
+	;;
 *) echo "fake-engine: $*" >>"$d/calls" ;;
 esac

@@ -8,7 +8,7 @@ export DEVENV_ROOT
 # shellcheck source=../lib/common.sh
 source "$DEVENV_ROOT/lib/common.sh"
 
-SETUP_STAGES=(host userland dotfiles shell git usb vscode)
+SETUP_STAGES=(host userland dotfiles shell terminal git usb vscode)
 
 usage() {
 	cat <<USAGE
@@ -22,6 +22,8 @@ Commands:
   build <image|all>      build image(s) from images/<name>/Containerfile
   recreate <box>         recreate a box from its newest image (asks first)
   update <box>           build + recreate
+  prune [KEEP]           remove old image versions (keeps KEEP newest, default 2; asks first)
+  outdated               check pinned versions (tools, plugins, base image) for updates
   enter [box]            enter a box (default: dev)
   doctor                 check everything, read-only, with fix hints
   git-profile list       show git profiles (identity per projects folder)
@@ -68,6 +70,8 @@ cmd_setup() {
 	source "$DEVENV_ROOT/lib/vscode.sh"
 	# shellcheck source=../lib/usb.sh
 	source "$DEVENV_ROOT/lib/usb.sh"
+	# shellcheck source=../lib/terminal.sh
+	source "$DEVENV_ROOT/lib/terminal.sh"
 
 	local rc
 	for stage in "${selected[@]}"; do
@@ -141,6 +145,12 @@ main() {
 	build) cmd_build "$@" ;;
 	recreate) _load_boxes; box_recreate "${1:?usage: dev recreate <box>}" ;;
 	update) _load_boxes; box_require "${1:?usage: dev update <box>}"; image_build "$1" && box_recreate "$1" ;;
+	prune) _load_boxes; images_prune "$@" ;;
+	outdated)
+		# shellcheck source=../lib/outdated.sh
+		source "$DEVENV_ROOT/lib/outdated.sh"
+		outdated_run
+		;;
 	enter) _load_boxes; box_require "${1:-dev}"; exec distrobox enter "${1:-dev}" ;;
 	*) die "unknown command '$cmd' (see dev help)" ;;
 	esac

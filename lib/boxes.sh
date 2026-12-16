@@ -43,6 +43,46 @@ image_build() {
 	is_dry_run || log_ok "built $(image_ref "$name" "$stamp") (also tagged :current)"
 }
 
+# image_prune_candidates [KEEP]: dated tags of devenv images that can go.
+# Kept per image: the KEEP newest dated tags (default 2, for rolling back),
+# the tag :current points to, and every image a container still uses.
+image_prune_candidates() {
+	local keep="${1:-2}" name ref id n used current
+	used=" $(engine ps -a --format '{{.ImageID}}' 2>/dev/null | tr '\n' ' ') "
+	while IFS= read -r name; do
+		current="$(image_id "$(image_ref "$name")" || true)"
+		current="${current#sha256:}"
+		n=0
+		while read -r ref id; do
+			[[ "$ref" == *:current ]] && continue
+			n=$((n + 1))
+			((n <= keep)) && continue
+			id="${id#sha256:}"
+			[[ -n "$current" && "$current" == "$id"* ]] && continue
+			[[ "$used" == *" ${id:0:12}"* ]] && continue
+			printf '%s\n' "$ref"
+		done < <(engine images --format '{{.Repository}}:{{.Tag}} {{.ID}}' "$IMAGE_PREFIX$name" 2>/dev/null | sort -r)
+	done < <(image_names)
+	return 0
+}
+
+images_prune() {
+	local keep="${1:-2}" ref
+	local -a refs=()
+	[[ "$keep" =~ ^[0-9]+$ ]] || die "usage: dev prune [KEEP]  (KEEP = dated versions to keep per image, default 2)"
+	while IFS= read -r ref; do refs+=("$ref"); done < <(image_prune_candidates "$keep")
+	if ((${#refs[@]} == 0)); then
+		log_ok "nothing to prune (keeping the $keep newest versions per image)"
+		return 0
+	fi
+	log_step "Old image versions (keeping the $keep newest per image and all in use)"
+	printf '    %s\n' "${refs[@]}"
+	confirm "remove these ${#refs[@]} image(s)?" || return 0
+	for ref in "${refs[@]}"; do
+		run engine rmi "$ref" >/dev/null && log_ok "removed $ref"
+	done
+}
+
 # ---------------------------------------------------------------- boxes (ini)
 
 box_names() {

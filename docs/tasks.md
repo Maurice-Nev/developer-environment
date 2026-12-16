@@ -47,10 +47,10 @@ Legende: `[ ]` offen · `[~]` in Arbeit · `[x]` erledigt
 
 ## Scheibe 4: Extras und Abnahme
 
-- [ ] 4.1 Entscheidung Terminal-Emulator (Datei-Config wie Ghostty/Kitty/WezTerm vs. Standard-Terminal + dconf)
+- [x] 4.1 Terminal: Standard-Terminal bleibt; Stufe `terminal` setzt Schrift und Palette per gsettings (Ptyxis, GNOME Terminal)
 - [ ] 4.2 Optionale Host-Extras: `host/flatpaks.txt`, optional `Brewfile`
 - [ ] 4.3 Compose-Workflow für Services (Podman auf dem Host), Doku
-- [ ] 4.4 Doku: Backup und Migration (SSH/GPG, Volumes), Troubleshooting, Workflows
+- [x] 4.4 Doku: Backup und Migration → `docs/migration.md` (Troubleshooting steckt in `dev doctor`)
 - [ ] 4.5 VM-Abnahme nach `tests/vm-checklist.md` (Bazzite + Nicht-Fedora)
 - [ ] 4.6 Optional: Images über GitHub Actions nach GHCR bauen
 
@@ -69,3 +69,8 @@ Gelöste technische Punkte (siehe `docs/decisions.md`): p10k-Cache pro Kontext, 
 Für die echte Abnahme (1.14) auf Bazzite noch offen:
 - Der Bootstrap muss im eigenen Terminal laufen, weil `sudo usermod` ein Passwort braucht.
 - Die bestehende `~/.gitconfig` wird gesichert und ersetzt. Die Identität kommt danach aus einem Git-Profil (`dev git-profile add private`). Der gh-Credential-Helper nutzt `gh` aus dem PATH statt eines festen Brew-Pfads.
+
+## Feinschliff (2026-12-16)
+- [x] `dev prune`: alte Image-Versionen löschen (behält die zwei neuesten, `:current` und alles in Benutzung)
+- [x] `dev outdated`: Pins mit Upstream vergleichen (Tools, Plugins, Basis-Image-Digest, Hinweis auf neue Fedora-Version)
+- [x] eza als `ls` (`ls --tree`, `lt`), gepinnt in `host/versions.env`

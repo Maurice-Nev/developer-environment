@@ -3,7 +3,7 @@
 Meine reproduzierbare Entwicklungsumgebung: gleiche zsh/Powerlevel10k-Shell,
 Dotfiles, Runtimes (mise) und Dev-Boxen (Distrobox) auf jedem Linux-Rechner.
 Architektur und Entscheidungen: [docs/plan.md](docs/plan.md), [docs/decisions.md](docs/decisions.md).
-Stand der Arbeit: [docs/tasks.md](docs/tasks.md).
+Stand der Arbeit: [docs/tasks.md](docs/tasks.md). Umzug und Backup: [docs/migration.md](docs/migration.md).
 
 ## Neuer Rechner
 
@@ -22,6 +22,7 @@ Was passiert, Stufe für Stufe (`./bootstrap.sh --stage host,userland,…`):
 | `userland` | chezmoi, mise, fzf, zoxide und MesloLGS NF in festen Versionen nach `~/.local` (Checksumme geprüft), `dev` nach `~/.local/bin` |
 | `dotfiles` | `chezmoi init` (fragt nur den Projektordner, Standard `src`) und `chezmoi apply`; vorhandene Dateien werden vorher nach `~/.local/state/devenv/backups/` gesichert |
 | `shell` | Login-Shell auf zsh (Rückfrage, braucht sudo) |
+| `terminal` | Ptyxis bzw. GNOME Terminal: Schrift MesloLGS NF, Ptyxis-Palette „Devenv Crimson“ |
 | `git` | bietet an, Git-Profile anzulegen (überspringbar) |
 | `usb` | udev-Regeln von PlatformIO für USB-Seriell-Boards (ESP32, Arduino); braucht sudo |
 | `vscode` | Extensions im zentralen VS Code und pro Box (`home/.chezmoidata/vscode.yaml`) |
@@ -31,7 +32,7 @@ Optionen: `--dry-run` zeigt nur an, `--yes` beantwortet alle Rückfragen mit ja.
 Danach von Hand:
 
 1. SSH-Keys aus dem Passwortmanager nach `~/.ssh` legen (`chmod 600`).
-2. Im Terminal die Schrift **MesloLGS NF** einstellen.
+2. Nur bei anderen Terminals als Ptyxis/GNOME Terminal: Schrift **MesloLGS NF** einstellen.
 3. Neu einloggen (Login-Shell) oder `zsh` starten.
 
 ## Täglich
@@ -40,6 +41,10 @@ Danach von Hand:
   Boxen, VS Code, USB) und nennt zu jedem Problem den Befehl, der es behebt. Er ändert
   nichts. Er meldet auch Pakete, die von Hand in eine Box installiert wurden und beim
   Neuerstellen verloren gehen.
+- `ls` ist eza: `ls --tree`, `lt` (Baum, 2 Ebenen, ohne .gitignore-Inhalt), `lt 3 src`, `ll`, `la`.
+  Die echte GNU-Variante: `command ls`.
+- Pflege: `dev outdated` zeigt neuere Versionen der Pins (ändert nichts), `dev prune` löscht alte
+  Image-Versionen (behält die zwei neuesten, fragt vorher).
 - Boxen (im Host-Terminal): `dev status`, `dev plan`, `dev apply`, `dev update <box>`.
   Neues Tool → ins Containerfile unter `images/<box>/` → `dev update <box>`.
 

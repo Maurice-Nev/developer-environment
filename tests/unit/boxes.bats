@@ -44,3 +44,25 @@ setup() { common_setup; }
 	run lib boxes.sh image_names
 	[[ "$output" == *dev* && "$output" == *vscode* && "$output" == *esp* ]]
 }
+
+@test "prune keeps the newest, :current and images in use" {
+	for t in 20260101-0000 20260102-0000 20260103-0000 20260104-0000 20260105-0000; do
+		fake_image "localhost/devenv-dev:$t" "sha256:id$t"
+	done
+	fake_image localhost/devenv-dev:current sha256:id20260105-0000
+	fake_box dev sha256:id20260101-0000
+	run lib boxes.sh image_prune_candidates 2
+	[ "$status" -eq 0 ]
+	[ "$output" = "localhost/devenv-dev:20260103-0000
+localhost/devenv-dev:20260102-0000" ]
+}
+
+@test "prune without --yes removes nothing" {
+	fake_image localhost/devenv-dev:20260101-0000 sha256:a
+	fake_image localhost/devenv-dev:20260102-0000 sha256:b
+	fake_image localhost/devenv-dev:20260103-0000 sha256:c
+	run lib boxes.sh images_prune 1 </dev/null
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"20260101-0000"* ]]
+	[ ! -e "$FAKE_ENGINE_DIR/calls" ]
+}

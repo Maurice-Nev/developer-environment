@@ -22,8 +22,8 @@ Neuer Linux-Rechner → `git clone` → `./bootstrap.sh`. Danach ist alles wie a
 - Pfad-Falle: Auf dem Host ist `/home` → `/var/home`, in Boxen ist `/home/maurice` ein echter Ordner. Claude-Sessions aus Host-Zeiten liegen unter dem `/var/home/...`-Pfad: `cd /var/home/maurice/src/...` und dann `claude --resume`.
 
 ## Aufbau
-- `bootstrap.sh` → `bin/dev setup` (Stufen: host, userland, dotfiles, shell, git, usb, vscode)
-- `lib/` (common, dotfiles, gitprofiles, boxes, vscode, usb, doctor), `host/` (Adapter atomic/dnf/apt/pacman, userland.sh, versions.env)
+- `bootstrap.sh` → `bin/dev setup` (Stufen: host, userland, dotfiles, shell, terminal, git, usb, vscode)
+- `lib/` (common, dotfiles, gitprofiles, boxes, vscode, usb, doctor, terminal, outdated), `host/` (Adapter atomic/dnf/apt/pacman, userland.sh, versions.env)
 - `home/` = chezmoi-Source (`.chezmoiroot`); Daten in `home/.chezmoidata/` (z. B. `vscode.yaml`: Settings und Extensions)
 - `images/<name>/Containerfile`, `boxes/distrobox.ini`
 - `tests/unit/*.bats` (bats, Fake-Engine), `tests/hosts/run.sh`, `Makefile`
@@ -36,6 +36,8 @@ Fertig und auf diesem Rechner im Einsatz:
 - Copilot aus
 - Prompt: p10k rainbow mit runden Kanten, Farben Rot/Stahlgrau/Schwarz passend zum ASCII-Banner (`home/dot_config/zsh/banner.ans`); Palette in `home/dot_config/zsh/p10k-theme.zsh`
 - `dev doctor` (read-only Gesamtcheck mit Fix-Hinweisen), bats-Unit-Tests
+- `dev prune` (alte Images), `dev outdated` (Pins prüfen), `ls` = eza mit `--tree`, Ptyxis-Palette per Stufe `terminal`
+- Umzug/Backup: `docs/migration.md`
 - VS Code schreibt seinen Git-Credential-Helper nach `/etc/gitconfig` der Box statt ins geteilte `~/.gitconfig` (`dev.containers.gitCredentialHelperConfigLocation: system`)
 
 Bekannte Probleme:
@@ -49,4 +51,4 @@ Bekannte Probleme:
 - Offen ist die Abnahme: ESP-Projekt bauen und über USB flashen (Board anstecken, `dev enter esp`, `code .`).
 
 ## Danach
-VM-Abnahme, Terminal-Emulator-Entscheidung (siehe `docs/tasks.md`).
+VM-Abnahme, GitHub Actions, Flatpak-Liste (siehe `docs/tasks.md`).

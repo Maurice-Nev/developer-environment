@@ -81,3 +81,9 @@ setup() { common_setup; }
 	[[ "$output" == *"[dry-run]"*"build"*"localhost/devenv-dev:current"* ]]
 	[ ! -e "$FAKE_ENGINE_DIR/calls" ]
 }
+
+@test "prune rejects a non-numeric KEEP" {
+	run "$REPO/bin/dev" prune many
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"usage: dev prune"* ]]
+}
