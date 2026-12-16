@@ -86,7 +86,7 @@ _devenv_cached_init fzf fzf --zsh
 _devenv_cached_init zoxide zoxide init zsh
 
 # ---------------------------------------------------------------- own config
-for _devenv_rc in "${XDG_CONFIG_HOME:-$HOME/.config}"/zsh/{aliases,functions}.zsh; do
+for _devenv_rc in "${XDG_CONFIG_HOME:-$HOME/.config}"/zsh/{aliases,functions,project}.zsh; do
   [[ -r $_devenv_rc ]] && source "$_devenv_rc"
 done
 # Per-box overrides, e.g. ~/.config/zsh/box/dev.zsh

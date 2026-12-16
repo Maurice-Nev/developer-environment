@@ -8,8 +8,9 @@ exec_auto_install = false
 task.run_auto_install = false
 # Read existing version files of other tools (.nvmrc, .python-version, …).
 idiomatic_version_file_enable_tools = ["node", "python", "ruby", "go", "java"]
-# Never ask the network during prompt/cd hooks.
-status.missing_tools = "if_other_versions_installed"
+# On cd, say when this directory asks for a version that is not installed
+# (fix: prep / minstall). No network access involved.
+status.missing_tools = "always"
 
 [tools]
 # Global defaults (used outside projects). Changed here in the repo, not with

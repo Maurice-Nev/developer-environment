@@ -37,6 +37,12 @@ Danach von Hand:
 
 ## Täglich
 
+- **Übersicht aller Befehle:** `cheat`.
+- **Projekt öffnen:** `p` (Auswahl mit fzf, `p name` filtert), dann `pi` (Box, Git-Identität,
+  Versionen, Abhängigkeiten) und `prep` (installiert fehlende Runtimes und Abhängigkeiten,
+  fragt vorher). Fehlt eine Version, meldet mise das schon beim `cd`. Eine `.venv` im Projekt
+  wird beim `cd` automatisch aktiviert.
+
 - **Prüfen:** `dev doctor` geht alles durch (Host, Tools, Dotfiles, Runtimes, Git-Profile,
   Boxen, VS Code, USB) und nennt zu jedem Problem den Befehl, der es behebt. Er ändert
   nichts. Er meldet auch Pakete, die von Hand in eine Box installiert wurden und beim
