@@ -17,10 +17,11 @@ vscode:
     dev.containers.gitCredentialHelperConfigLocation: system
     terminal.integrated.fontFamily: "'MesloLGS NF'"
 
-    # Icons: Material Icon Theme with crimson folders and muted file icons.
+    # Icons: Material Icon Theme, all folders the same crimson (classic),
+    # file icons in muted colors.
     workbench.iconTheme: material-icon-theme
     material-icon-theme.folders.color: "#a3161f"
-    material-icon-theme.folders.theme: specific
+    material-icon-theme.folders.theme: classic
     material-icon-theme.saturation: 0.55
     material-icon-theme.opacity: 0.9
     material-icon-theme.files.color: "#8f949b"
@@ -87,13 +88,13 @@ vscode:
         list.highlightForeground: "#e06a72"
         editorCursor.foreground: "#e02424"
         # lists (explorer, terminal list on the right of the panel): selection
-        # in a dark red tint, warnings in dim amber, darker scrollbars
+        # in a dark red tint, warnings in dark amber, darker scrollbars
         list.activeSelectionBackground: "#a3161f40"
         list.activeSelectionForeground: "#f2efef"
         list.inactiveSelectionBackground: "#a3161f26"
         list.hoverBackground: "#ffffff0a"
         list.focusOutline: "#a3161f"
-        list.warningForeground: "#d39b3a"
+        list.warningForeground: "#9a7330"
         terminal.tab.activeBorder: "#e02424"
         terminal.border: "#1c1d1e"
         sash.hoverBorder: "#a3161f"
