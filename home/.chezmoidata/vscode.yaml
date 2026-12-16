@@ -17,6 +17,54 @@ vscode:
     dev.containers.gitCredentialHelperConfigLocation: system
     terminal.integrated.fontFamily: "'MesloLGS NF'"
 
+    # Theme: VS Code's Dark Modern, unchanged except for crimson accents and
+    # terminal colors matching the prompt (home/dot_config/zsh/p10k-theme.zsh)
+    # and the Ptyxis palette. Scoped to the theme: another theme stays as is.
+    workbench.colorTheme: Default Dark Modern
+    workbench.colorCustomizations:
+      "[Default Dark Modern]":
+        # accents
+        focusBorder: "#a3161f"
+        activityBar.activeBorder: "#e02424"
+        activityBarBadge.background: "#c8232c"
+        activityBarBadge.foreground: "#f2efef"
+        badge.background: "#a3161f"
+        badge.foreground: "#f2efef"
+        tab.activeBorderTop: "#e02424"
+        panelTitle.activeBorder: "#e02424"
+        progressBar.background: "#e02424"
+        button.background: "#a3161f"
+        button.hoverBackground: "#c8232c"
+        button.foreground: "#f2efef"
+        inputOption.activeBorder: "#c8232c"
+        textLink.foreground: "#e06a72"
+        textLink.activeForeground: "#f08a91"
+        list.highlightForeground: "#e06a72"
+        editorCursor.foreground: "#e02424"
+        # status bar: the box you are attached to ("Container dev") in crimson
+        statusBarItem.remoteBackground: "#a3161f"
+        statusBarItem.remoteForeground: "#f2efef"
+        statusBar.debuggingBackground: "#7a1118"
+        statusBar.debuggingForeground: "#f2efef"
+        # integrated terminal = Ptyxis "Devenv Crimson" palette
+        terminalCursor.foreground: "#e02424"
+        terminal.ansiBlack: "#1f2024"
+        terminal.ansiRed: "#c8232c"
+        terminal.ansiGreen: "#8fa37a"
+        terminal.ansiYellow: "#d39b3a"
+        terminal.ansiBlue: "#6f8a94"
+        terminal.ansiMagenta: "#9c4a62"
+        terminal.ansiCyan: "#7c9fa3"
+        terminal.ansiWhite: "#c9c5c5"
+        terminal.ansiBrightBlack: "#4a4e56"
+        terminal.ansiBrightRed: "#e02424"
+        terminal.ansiBrightGreen: "#a6b892"
+        terminal.ansiBrightYellow: "#e3b261"
+        terminal.ansiBrightBlue: "#8fa8b1"
+        terminal.ansiBrightMagenta: "#b86a80"
+        terminal.ansiBrightCyan: "#9bb9bc"
+        terminal.ansiBrightWhite: "#f2efef"
+
   # Extensions per box (language servers, linters, debuggers - they run
   # where the code is). Installed with `dev setup --stage vscode`.
   # All boxes share ~/.vscode-server (shared home), so the files are shared;
