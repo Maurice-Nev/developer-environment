@@ -15,7 +15,7 @@ typeset -gA devenv_c=(
   text     '#e8e3e3'  # light text
   subtext  '#8f949b'  # steel grey text
   blue     '#a3161f'  # main accent (dir): deep crimson
-  lavender '#4a4e56'  # runtimes: gunmetal
+  lavender '#1c1d20'  # runtimes: near-black, like the editor surfaces
   teal     '#6f8a94'  # untracked / jobs: cold steel blue
   green    '#9aa0a6'  # clean / ok: steel grey
   yellow   '#d39b3a'  # modified / durations: dim amber
@@ -63,7 +63,7 @@ typeset -g POWERLEVEL9K_BACKGROUND_JOBS_FOREGROUND=$devenv_c[teal]
 
 # Runtimes from mise (own segment) and the box name.
 typeset -g POWERLEVEL9K_DEVENV_RUNTIMES_BACKGROUND=$devenv_c[lavender]
-typeset -g POWERLEVEL9K_DEVENV_RUNTIMES_FOREGROUND=$devenv_c[text]
+typeset -g POWERLEVEL9K_DEVENV_RUNTIMES_FOREGROUND=$devenv_c[red]
 typeset -g POWERLEVEL9K_{TOOLBOX,CONTEXT}_BACKGROUND=$devenv_c[pink]
 typeset -g POWERLEVEL9K_{TOOLBOX,CONTEXT}_FOREGROUND=$devenv_c[text]
 typeset -g POWERLEVEL9K_CONTEXT_{ROOT,REMOTE,REMOTE_SUDO}_BACKGROUND=$devenv_c[peach]
