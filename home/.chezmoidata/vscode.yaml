@@ -17,6 +17,14 @@ vscode:
     dev.containers.gitCredentialHelperConfigLocation: system
     terminal.integrated.fontFamily: "'MesloLGS NF'"
 
+    # Icons: Material Icon Theme with crimson folders and muted file icons.
+    workbench.iconTheme: material-icon-theme
+    material-icon-theme.folders.color: "#a3161f"
+    material-icon-theme.folders.theme: specific
+    material-icon-theme.saturation: 0.55
+    material-icon-theme.opacity: 0.9
+    material-icon-theme.files.color: "#8f949b"
+
     # Theme: VS Code's default "Dark 2026" (1.151+), one step darker, with
     # crimson accents and terminal colors matching the prompt
     # (home/dot_config/zsh/p10k-theme.zsh) and the Ptyxis palette. Scoped to
@@ -140,3 +148,4 @@ vscode:
     - ms-vscode.remote-explorer
     - ms-vscode-remote.remote-ssh
     - ms-vscode-remote.remote-ssh-edit
+    - pkief.material-icon-theme
