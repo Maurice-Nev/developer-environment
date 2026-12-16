@@ -16,6 +16,7 @@ RUN dnf install -y --setopt=install_weak_deps=False \
         zsh git git-lfs curl wget2-wget tar unzip xz zstd rsync \
         openssh-clients gnupg2 jq ripgrep fd-find tree htop less which \
         neovim gh glab \
+        wl-clipboard xclip chafa \
     && dnf clean all
 
 # 2) Build toolchain + libraries needed by mise to compile runtimes
