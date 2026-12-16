@@ -16,7 +16,6 @@ vscode:
   # Installed automatically in the boxes VS Code attaches to (language
   # servers, linters, debuggers - they run where the code is).
   remote_extensions:
-    - anthropic.claude-code
     - ms-python.python
     - ms-python.vscode-pylance
     - ms-python.debugpy
