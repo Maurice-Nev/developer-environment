@@ -23,6 +23,8 @@ Was passiert, Stufe für Stufe (`./bootstrap.sh --stage host,userland,…`):
 | `dotfiles` | `chezmoi init` (fragt nur den Projektordner, Standard `src`) und `chezmoi apply`; vorhandene Dateien werden vorher nach `~/.local/state/devenv/backups/` gesichert |
 | `shell` | Login-Shell auf zsh (Rückfrage, braucht sudo) |
 | `git` | bietet an, Git-Profile anzulegen (überspringbar) |
+| `usb` | udev-Regeln von PlatformIO für USB-Seriell-Boards (ESP32, Arduino); braucht sudo |
+| `vscode` | Extensions im zentralen VS Code und pro Box (`home/.chezmoidata/vscode.yaml`) |
 
 Optionen: `--dry-run` zeigt nur an, `--yes` beantwortet alle Rückfragen mit ja.
 
@@ -33,6 +35,13 @@ Danach von Hand:
 3. Neu einloggen (Login-Shell) oder `zsh` starten.
 
 ## Täglich
+
+- **Prüfen:** `dev doctor` geht alles durch (Host, Tools, Dotfiles, Runtimes, Git-Profile,
+  Boxen, VS Code, USB) und nennt zu jedem Problem den Befehl, der es behebt. Er ändert
+  nichts. Er meldet auch Pakete, die von Hand in eine Box installiert wurden und beim
+  Neuerstellen verloren gehen.
+- Boxen (im Host-Terminal): `dev status`, `dev plan`, `dev apply`, `dev update <box>`.
+  Neues Tool → ins Containerfile unter `images/<box>/` → `dev update <box>`.
 
 - Dotfiles ändern: Datei unter `home/` bearbeiten → `chezmoi apply` → committen.
   Oder `chezmoi edit ~/.zshrc`. Die Source ist dieses Repo.
@@ -53,6 +62,7 @@ Danach von Hand:
 ## Tests
 
 ```bash
-make check        # ShellCheck + zsh-Syntax (im Container)
+make check        # ShellCheck + zsh-Syntax + bats-Unit-Tests (alles im Container)
+make test-unit    # nur die bats-Tests (tests/unit, Fake-Engine, temporäres HOME)
 make test-hosts   # kompletter Bootstrap in frischen Fedora/Ubuntu/Arch-Containern, 2 Läufe
 ```

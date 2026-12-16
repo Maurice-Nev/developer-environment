@@ -4,7 +4,7 @@
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
-BOXES_INI="$DEVENV_ROOT/boxes/distrobox.ini"
+BOXES_INI="${DEVENV_BOXES_INI:-$DEVENV_ROOT/boxes/distrobox.ini}"
 IMAGE_PREFIX="localhost/devenv-"
 
 engine() {

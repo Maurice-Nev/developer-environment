@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Minimal podman stand-in for unit tests (see helper.bash).
+d="$FAKE_ENGINE_DIR"
+fmt=""
+args=()
+for a in "$@"; do
+	case "$a" in
+	--format=*) fmt="${a#*=}" ;;
+	*) args+=("$a") ;;
+	esac
+done
+set -- "${args[@]}"
+[[ "$1 $2" == "image inspect" || "$1 $2" == "container inspect" ]] && [[ "$3" == --format ]] && { fmt="$4"; set -- "$1" "$2" "$5"; }
+case "$1 $2" in
+"image inspect")
+	f="$d/images/${3//\//_}"
+	[[ -f "$f" ]] || exit 125
+	cat "$f"
+	;;
+"container inspect")
+	f="$d/containers/$3"
+	[[ -f "$f" ]] || exit 125
+	read -r id state <"$f"
+	case "$fmt" in
+	*Image*) echo "$id" ;;
+	*Status*) echo "$state" ;;
+	*) echo "{}" ;;
+	esac
+	;;
+"container exists") [[ -f "$d/containers/$3" ]] ;;
+*) echo "fake-engine: $*" >>"$d/calls" ;;
+esac

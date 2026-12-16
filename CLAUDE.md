@@ -12,7 +12,7 @@ Neuer Linux-Rechner → `git clone` → `./bootstrap.sh`. Danach ist alles wie a
 - Versionen sind gepinnt: Tools in `host/versions.env`, Plugins in `home/.chezmoiexternal.toml`, Basis-Image per Digest.
 - Keine Secrets und keine persönlichen Daten im Repo. Git-Identitäten sind Maschinendaten (`dev git-profile`).
 - Doku auf Deutsch, Code und Kommentare auf Englisch.
-- Vor jedem Commit `make check` (ShellCheck + zsh-Syntax, läuft im Container). Größere Änderungen am Bootstrap: `make test-hosts` (Fedora/Ubuntu/Arch-Container).
+- Vor jedem Commit `make check` (ShellCheck, zsh-Syntax, bats-Tests in `tests/unit`; läuft im Container). Größere Änderungen am Bootstrap: `make test-hosts` (Fedora/Ubuntu/Arch-Container).
 - Commit/Push nach jeder abgeschlossenen Aufgabe. Der Nutzer hat das Pushen nach `origin` (GitHub, privat) freigegeben.
 
 ## Wo was läuft
@@ -23,10 +23,10 @@ Neuer Linux-Rechner → `git clone` → `./bootstrap.sh`. Danach ist alles wie a
 
 ## Aufbau
 - `bootstrap.sh` → `bin/dev setup` (Stufen: host, userland, dotfiles, shell, git, usb, vscode)
-- `lib/` (common, dotfiles, gitprofiles, boxes, vscode, usb), `host/` (Adapter atomic/dnf/apt/pacman, userland.sh, versions.env)
+- `lib/` (common, dotfiles, gitprofiles, boxes, vscode, usb, doctor), `host/` (Adapter atomic/dnf/apt/pacman, userland.sh, versions.env)
 - `home/` = chezmoi-Source (`.chezmoiroot`); Daten in `home/.chezmoidata/` (z. B. `vscode.yaml`: Settings und Extensions)
 - `images/<name>/Containerfile`, `boxes/distrobox.ini`
-- `tests/hosts/run.sh`, `Makefile`
+- `tests/unit/*.bats` (bats, Fake-Engine), `tests/hosts/run.sh`, `Makefile`
 
 ## Stand (2026-12-16)
 Fertig und auf diesem Rechner im Einsatz:
@@ -34,6 +34,8 @@ Fertig und auf diesem Rechner im Einsatz:
 - mise: Node 20 und 24, nvm entfernt
 - Boxen `dev`, `esp` und `vscode`, `code .` mit Attach, Extensions pro Box per `dev setup --stage vscode`
 - Copilot aus
+- `dev doctor` (read-only Gesamtcheck mit Fix-Hinweisen), bats-Unit-Tests
+- VS Code schreibt seinen Git-Credential-Helper nach `/etc/gitconfig` der Box statt ins geteilte `~/.gitconfig` (`dev.containers.gitCredentialHelperConfigLocation: system`)
 
 Bekannte Probleme:
 - Die Claude-Code-Extension lädt im angehängten VS Code nicht (leeres Panel). Sie ist aus den Box-Extensions entfernt. In der Box stattdessen die CLI `claude` nutzen.
@@ -46,4 +48,4 @@ Bekannte Probleme:
 - Offen ist die Abnahme: ESP-Projekt bauen und über USB flashen (Board anstecken, `dev enter esp`, `code .`).
 
 ## Danach
-`dev doctor` (Scheibe 3.4), bats-Tests, VM-Abnahme, Terminal-Emulator-Entscheidung (siehe `docs/tasks.md`).
+p10k-Design überarbeiten (Nutzer findet „lean“ nicht schön, will andere Farben), VM-Abnahme, Terminal-Emulator-Entscheidung (siehe `docs/tasks.md`).

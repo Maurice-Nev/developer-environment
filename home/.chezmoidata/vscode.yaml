@@ -11,6 +11,10 @@ vscode:
     workbench.secondarySideBar.defaultVisibility: hidden
     # Attach to boxes through the host's podman.
     dev.containers.dockerPath: podman
+    # Shared home: keep the Dev Containers git credential helper out of
+    # ~/.gitconfig (it would point at a temp file of one box); write it to
+    # the box's /etc/gitconfig instead.
+    dev.containers.gitCredentialHelperConfigLocation: system
     terminal.integrated.fontFamily: "'MesloLGS NF'"
 
   # Extensions per box (language servers, linters, debuggers - they run

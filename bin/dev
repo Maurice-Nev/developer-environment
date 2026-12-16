@@ -23,6 +23,7 @@ Commands:
   recreate <box>         recreate a box from its newest image (asks first)
   update <box>           build + recreate
   enter [box]            enter a box (default: dev)
+  doctor                 check everything, read-only, with fix hints
   git-profile list       show git profiles (identity per projects folder)
   git-profile add [NAME] [--dir D] [--name N] [--email E] [--host H] [--ssh-key K] [--default]
   git-profile remove NAME
@@ -129,6 +130,11 @@ main() {
 	case "$cmd" in
 	setup) cmd_setup "$@" ;;
 	git-profile | gp) cmd_git_profile "$@" ;;
+	doctor)
+		# shellcheck source=../lib/doctor.sh
+		source "$DEVENV_ROOT/lib/doctor.sh"
+		doctor_run
+		;;
 	status | list | ls) _load_boxes; boxes_status ;;
 	plan) _load_boxes; boxes_plan ;;
 	apply) _load_boxes; boxes_apply ;;

@@ -17,7 +17,7 @@ Legende: `[ ]` offen · `[~]` in Arbeit · `[x]` erledigt
 - [x] 1.9 mise: globale Config (kein Auto-Install, Idiomatic Files), `MISE_DATA_DIR` pro Plattform, Helfer
 - [x] 1.10 `bootstrap.sh` + `bin/dev setup` (Stufen host/userland/dotfiles), Login-Shell mit Rückfrage
 - [x] 1.11 Migration auf diesem Rechner: bestehende `.bashrc`/`.gitconfig` sichern, nvm → mise (Node 20 + 24)
-- [~] 1.12 Tests: `make check` ✔, `make test-hosts` ✔ (Fedora 13/13; Ubuntu/Arch 12/13 vor einem reinen Test-Skript-Fix) · offen: bats-Unit-Tests
+- [x] 1.12 Tests: `make check` (ShellCheck, zsh-Syntax, bats), `make test-hosts`
 - [x] 1.13 Doku: README-Kapitel „Neuer Rechner“, `docs/decisions.md`
 - [x] 1.14 **Abnahme:** echter Lauf auf diesem Rechner (Shell-Start ohne Terminal ca. 0,16 s, mit Instant Prompt gefühlt sofort)
 
@@ -42,8 +42,8 @@ Legende: `[ ]` offen · `[~]` in Arbeit · `[x]` erledigt
 - [x] 3.1 Image-Tagging (`<datum>` + `:current`), `dev build all`
 - [x] 3.2 `dev status` / `dev plan` (fehlend, veraltet, unbekannt)
 - [x] 3.3 `dev recreate` / `dev update` mit Rückfrage und `--dry-run`
-- [ ] 3.4 `dev doctor` (Host, Userland, Dotfiles, Boxen, VS Code, manuell installierte Pakete)
-- [ ] 3.5 bats-Tests für Argumente und Fehlerfälle
+- [x] 3.4 `dev doctor` (Host, Userland, Dotfiles, Runtimes, Git-Profile, Boxen inkl. von Hand installierter Pakete, VS Code, USB)
+- [x] 3.5 bats-Tests für Argumente und Fehlerfälle (`tests/unit`, 23 Tests, Fake-Container-Engine)
 
 ## Scheibe 4: Extras und Abnahme
 
