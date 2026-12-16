@@ -17,47 +17,47 @@ vscode:
     dev.containers.gitCredentialHelperConfigLocation: system
     terminal.integrated.fontFamily: "'MesloLGS NF'"
 
-    # Theme: VS Code's Dark Modern, unchanged except for crimson accents and
-    # terminal colors matching the prompt (home/dot_config/zsh/p10k-theme.zsh)
-    # and the Ptyxis palette. Scoped to the theme: another theme stays as is.
-    workbench.colorTheme: Default Dark Modern
+    # Theme: VS Code's default "Dark 2026" (1.151+), one step darker, with
+    # crimson accents and terminal colors matching the prompt
+    # (home/dot_config/zsh/p10k-theme.zsh) and the Ptyxis palette. Scoped to
+    # the theme: another theme stays as is.
+    workbench.colorTheme: Dark 2026
     workbench.colorCustomizations:
-      "[Default Dark Modern]":
-        # backgrounds: one step darker than Dark Modern (#1f1f1f / #181818),
-        # same near-black as the terminal (#121214)
-        editor.background: "#161618"
-        editorGutter.background: "#161618"
-        editorGroupHeader.tabsBackground: "#111113"
-        tab.activeBackground: "#161618"
-        tab.inactiveBackground: "#111113"
-        tab.unfocusedActiveBackground: "#161618"
-        tab.border: "#111113"
-        sideBar.background: "#111113"
-        sideBarSectionHeader.background: "#111113"
-        activityBar.background: "#111113"
-        titleBar.activeBackground: "#111113"
-        titleBar.inactiveBackground: "#111113"
-        statusBar.background: "#111113"
-        statusBar.noFolderBackground: "#111113"
-        panel.background: "#111113"
-        terminal.background: "#121214"
-        breadcrumb.background: "#161618"
-        editorWidget.background: "#1b1c1f"
-        editorHoverWidget.background: "#1b1c1f"
-        editorSuggestWidget.background: "#1b1c1f"
-        quickInput.background: "#1b1c1f"
-        menu.background: "#1b1c1f"
-        notifications.background: "#1b1c1f"
-        input.background: "#1f2024"
-        dropdown.background: "#1f2024"
-        # borders between the areas, slightly darker as well
-        sideBar.border: "#222226"
-        activityBar.border: "#222226"
-        titleBar.border: "#222226"
-        statusBar.border: "#222226"
-        panel.border: "#222226"
-        editorGroupHeader.tabsBorder: "#222226"
-        editorGroup.border: "#222226"
+      "[Dark 2026]":
+        # backgrounds: Dark 2026 is #121314 (editor) / #191a1b (around it);
+        # here each one step darker, same contrast between the areas
+        editor.background: "#0c0d0e"
+        editorGutter.background: "#0c0d0e"
+        breadcrumb.background: "#0c0d0e"
+        tab.activeBackground: "#0c0d0e"
+        tab.unfocusedActiveBackground: "#0c0d0e"
+        tab.inactiveBackground: "#131415"
+        editorGroupHeader.tabsBackground: "#131415"
+        sideBar.background: "#131415"
+        sideBarSectionHeader.background: "#131415"
+        activityBar.background: "#131415"
+        titleBar.activeBackground: "#131415"
+        titleBar.inactiveBackground: "#131415"
+        statusBar.background: "#131415"
+        statusBar.noFolderBackground: "#131415"
+        panel.background: "#131415"
+        terminal.background: "#131415"
+        input.background: "#131415"
+        dropdown.background: "#131415"
+        dropdown.listBackground: "#131415"
+        editorWidget.background: "#1a1b1c"
+        editorHoverWidget.background: "#1a1b1c"
+        editorSuggestWidget.background: "#1a1b1c"
+        quickInput.background: "#1a1b1c"
+        menu.background: "#1a1b1c"
+        notifications.background: "#1a1b1c"
+        # borders between the areas (#2a2b2c in Dark 2026)
+        sideBar.border: "#222324"
+        activityBar.border: "#222324"
+        titleBar.border: "#222324"
+        statusBar.border: "#222324"
+        panel.border: "#222324"
+        tab.border: "#222324"
         # accents
         focusBorder: "#a3161f"
         activityBar.activeBorder: "#e02424"
