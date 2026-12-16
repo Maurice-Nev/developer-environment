@@ -3,6 +3,17 @@
 # runtime via $DEVENV_CONTEXT (see ~/.zshenv). Local, unmanaged additions go
 # into ~/.zshrc.local.
 
+# ---------------------------------------------------------------- banner
+# Once per terminal window: not in nested shells, `dev enter` (the variable is
+# passed on), VS Code terminals or narrow windows. Must print before the
+# instant prompt. Any ANSI/text art works: ~/.config/zsh/banner.ans.
+if [[ -o interactive && -t 1 && -z $DEVENV_BANNER_SHOWN && $TERM_PROGRAM != vscode ]]; then
+  export DEVENV_BANNER_SHOWN=1
+  if [[ -r ${XDG_CONFIG_HOME:-$HOME/.config}/zsh/banner.ans ]] && (( COLUMNS >= 62 )); then
+    print -r -- "$(<${XDG_CONFIG_HOME:-$HOME/.config}/zsh/banner.ans)"
+  fi
+fi
+
 # ---------------------------------------------------------------- instant prompt
 # p10k keeps its instant-prompt cache per context (host, dev, …) so the host
 # and the boxes do not overwrite each other's cached prompt. p10k reads
