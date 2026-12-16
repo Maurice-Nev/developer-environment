@@ -30,6 +30,7 @@ _vscode_list() {
 vscode_remote_extensions() {
 	log_step "VS Code: extensions in the boxes"
 	local server box="${DEVENV_DEFAULT_BOX:-dev}" installed ext
+	# shellcheck disable=SC2012 # commit-hash dirs, newest first by mtime
 	server="$(ls -td "$HOME"/.vscode-server/bin/*/ 2>/dev/null | head -n1)"
 	if [[ -z "$server" ]]; then
 		log_skip "VS Code was not attached to a box yet; open it once (code . in a box), then re-run"
