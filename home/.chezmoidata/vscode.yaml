@@ -78,6 +78,20 @@ vscode:
         textLink.activeForeground: "#f08a91"
         list.highlightForeground: "#e06a72"
         editorCursor.foreground: "#e02424"
+        # lists (explorer, terminal list on the right of the panel): selection
+        # in a dark red tint, warnings in dim amber, darker scrollbars
+        list.activeSelectionBackground: "#a3161f40"
+        list.activeSelectionForeground: "#f2efef"
+        list.inactiveSelectionBackground: "#a3161f26"
+        list.hoverBackground: "#ffffff0a"
+        list.focusOutline: "#a3161f"
+        list.warningForeground: "#d39b3a"
+        terminal.tab.activeBorder: "#e02424"
+        terminal.border: "#1c1d1e"
+        sash.hoverBorder: "#a3161f"
+        scrollbarSlider.background: "#ffffff14"
+        scrollbarSlider.hoverBackground: "#ffffff24"
+        scrollbarSlider.activeBackground: "#a3161f80"
         # status bar: the box you are attached to ("Container dev") in crimson
         statusBarItem.remoteBackground: "#a3161f"
         statusBarItem.remoteForeground: "#f2efef"
