@@ -58,6 +58,18 @@ function prompt_devenv_missing() {
   done
 }
 
+# Right prompt on the input line instead of the first line: the first line
+# then never spans the whole width, so terminals do not re-wrap it when the
+# window gets narrower (which leaves prompt fragments behind on resize).
+() {
+  local idx=${POWERLEVEL9K_RIGHT_PROMPT_ELEMENTS[(i)newline]}
+  (( idx > $#POWERLEVEL9K_RIGHT_PROMPT_ELEMENTS )) && return
+  (( idx == 1 )) && return  # already moved
+  local -a first=(${POWERLEVEL9K_RIGHT_PROMPT_ELEMENTS[1,idx-1]})
+  local -a rest=(${POWERLEVEL9K_RIGHT_PROMPT_ELEMENTS[idx+1,-1]})
+  typeset -ga POWERLEVEL9K_RIGHT_PROMPT_ELEMENTS=(newline $first $rest)
+}
+
 # Show kubernetes context only while typing a related command.
 typeset -g POWERLEVEL9K_KUBECONTEXT_SHOW_ON_COMMAND=${POWERLEVEL9K_KUBECONTEXT_SHOW_ON_COMMAND:-'kubectl|helm|kubens|kubectx|oc|istioctl|kogito|k9s|helmfile|flux|fluxctl|stern|kubeseal|skaffold|kubent|kubecolor|cmctl|sparkctl'}
 
