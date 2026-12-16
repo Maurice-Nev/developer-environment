@@ -28,3 +28,6 @@ Bazzite hat kein `chsh`, und `chsh` fragt sonst nach dem Passwort. `usermod` üb
 
 ## 2026-12-16: Git-Profile statt fester private/work-Identitäten
 Nicht jeder Rechner hat jedes Konto, z. B. hat der Arbeitsrechner nur `work`. Deshalb gibt es kein Pflichtprofil: Profile werden pro Rechner mit `dev git-profile add` angelegt, Nebenprofile jederzeit. Sie sind Maschinendaten und nicht im Repo. SSH mit einem Key pro Profil macht das unabhängig vom Host (GitHub, gitlab.com, eigenes GitLab).
+
+## 2026-12-16: Fedora-Ableger teilen den Plattform-Schlüssel, mise-Shims im PATH
+Bazzite (`ID=bazzite`, `ID_LIKE=fedora`) ist technisch Fedora 44. Der Schlüssel `bazzite-44` trennte Host und Box (`fedora-44`) unnötig: Node, das auf dem Host installiert war, fehlte in der Box. Fedora-Ableger zählen jetzt als `fedora-<version>`. Außerdem stehen die mise-Shims in `.zshenv` im PATH, damit Runtimes auch in nicht-interaktiven Prozessen verfügbar sind (VS-Code-Server, Extension-Hooks, Skripte). Interaktive Shells nutzen weiter `mise activate`.

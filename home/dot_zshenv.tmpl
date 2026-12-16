@@ -6,17 +6,21 @@
 # distrobox passes most host variables into the box.
 export DEVENV_CONTEXT="${CONTAINER_ID:-host}"
 
-# Platform key (<os-id>-<version>, e.g. fedora-44) without forking.
+# Platform key (<os-id>-<version>, e.g. fedora-44) without forking. Fedora
+# derivatives (Bazzite, Aurora, Silverblue, …) count as fedora: same release,
+# same libraries, so the host and the boxes share installed runtimes.
 () {
-  local id=linux ver=rolling line
+  local id=linux ver=rolling like="" line
   if [[ -r /etc/os-release ]]; then
     for line in "${(@f)$(</etc/os-release)}"; do
       case $line in
         (ID=*) id=${${line#ID=}//[\"\']/} ;;
+        (ID_LIKE=*) like=${${line#ID_LIKE=}//[\"\']/} ;;
         (VERSION_ID=*) ver=${${line#VERSION_ID=}//[\"\']/} ;;
       esac
     done
   fi
+  [[ " $like " == *" fedora "* ]] && id=fedora
   export DEVENV_PLATFORM="$id-$ver"
 }
 
@@ -33,7 +37,10 @@ export GOMODCACHE="${XDG_CACHE_HOME:-$HOME/.cache}/go-mod"
 export GITSTATUS_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/gitstatus"
 
 typeset -U path PATH
-path=("$HOME/.local/bin" "$HOME/bin" "$CARGO_HOME/bin" "$GOPATH/bin" $path)
+# mise shims make runtimes available to non-interactive processes too (VS Code
+# server, extension hooks, scripts). Interactive shells additionally run
+# `mise activate`, which puts the exact versions in front of the shims.
+path=("$HOME/.local/bin" "$HOME/bin" "$MISE_DATA_DIR/shims" "$CARGO_HOME/bin" "$GOPATH/bin" $path)
 
 # Homebrew (host only, appended so pinned tools in ~/.local/bin win).
 if [[ $DEVENV_CONTEXT == host && -d /home/linuxbrew/.linuxbrew ]]; then

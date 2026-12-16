@@ -130,9 +130,12 @@ detect_adapter() {
 
 # platform_key: "<id>-<version>" used to separate binary data (e.g. fedora-44).
 platform_key() {
-	local id version
+	local id version like
 	id="$(os_release_get ID || echo linux)"
+	like="$(os_release_get ID_LIKE || true)"
 	version="$(os_release_get VERSION_ID || echo rolling)"
+	# Same rule as ~/.zshenv: Fedora derivatives share the fedora key.
+	[[ " $like " == *" fedora "* ]] && id=fedora
 	printf '%s-%s\n' "$id" "$version"
 }
 

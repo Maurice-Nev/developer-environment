@@ -4,8 +4,9 @@ vscode:
   # Merged into ~/.config/Code/User/settings.json. Only these keys are
   # managed; everything else you change in VS Code stays untouched.
   settings:
-    # No AI features: hides Copilot chat/completions and the chat view.
-    chat.disableAIFeatures: true
+    # Copilot off. chat.disableAIFeatures stays false so it cannot interfere
+    # with other AI extensions (Claude Code).
+    chat.disableAIFeatures: false
     github.copilot.enable: {"*": false}
     workbench.secondarySideBar.defaultVisibility: hidden
     # Attach to boxes through the host's podman.
