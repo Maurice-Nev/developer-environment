@@ -36,7 +36,7 @@ vscode:
     glassit.alpha: 240
 
     # No "install the recommended extension" popups: extensions are managed
-    # in this file (local_extensions, box_extensions).
+    # here (local_extensions) and in images/<box>/extensions.txt.
     extensions.ignoreRecommendations: true
 
     # Theme: VS Code's default "Dark 2026" (1.151+), one step darker, with
@@ -138,22 +138,9 @@ vscode:
         terminal.ansiBrightCyan: "#9bb9bc"
         terminal.ansiBrightWhite: "#f2efef"
 
-  # Extensions per box (language servers, linters, debuggers - they run
-  # where the code is). Installed with `dev setup --stage vscode`.
-  # All boxes share ~/.vscode-server (shared home), so the files are shared;
-  # these extensions only activate in matching projects (e.g. PlatformIO only
-  # where a platformio.ini exists).
-  box_extensions:
-    dev:
-      - ms-python.python
-      - ms-python.vscode-pylance
-      - ms-python.debugpy
-      - ms-python.vscode-python-envs
-      - ms-azuretools.vscode-containers
-    esp:
-      - platformio.platformio-ide
-      - wokwi.wokwi-vscode
-      - ms-vscode.cpptools
+  # Extensions per box: images/<box>/extensions.txt (next to the
+  # Containerfile). Every box has its own VS Code server directory
+  # (volume in boxes/distrobox.ini), so they only exist in that box.
 
   # Installed in the central VS Code itself (UI side: remote tooling,
   # themes, keymaps).

@@ -10,6 +10,9 @@
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
+# shellcheck source=boxes.sh
+source "$DEVENV_ROOT/lib/boxes.sh"
+
 VSCODE_BOX="${DEVENV_VSCODE_BOX:-vscode}"
 
 _vscode_cli() {
@@ -36,36 +39,71 @@ _box_exec() {
 	podman exec -u "$(id -un)" -e HOME="$HOME" -w "$HOME" "$box" "$@"
 }
 
-vscode_remote_extensions() {
-	log_step "VS Code: extensions per box"
-	local box ext current="" server="" installed=""
-	# shellcheck disable=SC2016 # chezmoi template, not shell expansion
-	while read -r box ext; do
-		[[ -n "$ext" ]] || continue
-		if [[ "$box" != "$current" ]]; then
-			current="$box" server="" installed=""
-			if ! podman container exists "$box" 2>/dev/null; then
-				log_skip "$box: box does not exist"
-				continue
-			fi
-			# Each box may have its own ~/.vscode-server (volume in distrobox.ini).
-			# shellcheck disable=SC2016 # expanded inside the box
-			server="$(_box_exec "$box" sh -c 'ls -td "$HOME"/.vscode-server/bin/*/ 2>/dev/null | head -n1')"
-			if [[ -z "$server" ]]; then
-				log_skip "$box: VS Code was not attached yet (dev enter $box, code .), then re-run"
-				continue
-			fi
-			server="${server}bin/code-server"
-			installed="$(_box_exec "$box" "$server" --list-extensions 2>/dev/null || true)"
-		fi
-		[[ -n "$server" ]] || continue
-		if grep -qix "$ext" <<<"$installed"; then
-			log_skip "$box: $ext"
+# box_extension_list BOX: extensions from images/BOX/extensions.txt.
+box_extension_list() {
+	local file="$DEVENV_ROOT/images/$1/extensions.txt"
+	[[ -f "$file" ]] || return 0
+	sed -e 's/#.*//' -e 's/[[:space:]]//g' "$file" | grep -v '^$' || true
+}
+
+# Boxes VS Code attaches to: every box in distrobox.ini except the VS Code box.
+_vscode_attach_boxes() {
+	box_names | grep -vx "$VSCODE_BOX" || true
+}
+
+# Dev Containers "attach" settings per box: work as your user (not root),
+# zsh as terminal. Written for every box, so a new box needs no extra file.
+vscode_attach_configs() {
+	local dir="${XDG_CONFIG_HOME:-$HOME/.config}/Code/User/globalStorage/ms-vscode-remote.remote-containers/nameConfigs"
+	local box file content
+	log_step "VS Code: attach settings per box"
+	while IFS= read -r box; do
+		file="$dir/$box.json"
+		content="$(printf '{\n  "remoteUser": "%s",\n  "settings": {\n    "terminal.integrated.defaultProfile.linux": "zsh",\n    "terminal.integrated.profiles.linux": {\n      "zsh": { "path": "/usr/bin/zsh", "args": ["-l"] }\n    }\n  }\n}' "$(id -un)")"
+		if [[ -f "$file" && "$(cat "$file")" == "$content" ]]; then
+			log_skip "$box"
 		else
-			run _box_exec "$box" "$server" --install-extension "$ext" >/dev/null && log_ok "$box: $ext installed"
+			run mkdir -p "$dir"
+			is_dry_run || printf '%s\n' "$content" >"$file"
+			log_ok "$box: $file"
 		fi
-	done < <("${USERLAND_BIN:-$HOME/.local/bin}/chezmoi" execute-template \
-		'{{ range $box, $exts := .vscode.box_extensions }}{{ range $exts }}{{ $box }} {{ . }}{{ "\n" }}{{ end }}{{ end }}' 2>/dev/null)
+	done < <(_vscode_attach_boxes)
+}
+
+vscode_remote_extensions() {
+	log_step "VS Code: extensions per box (images/<box>/extensions.txt)"
+	local box ext server installed wanted
+	while IFS= read -r box; do
+		wanted="$(box_extension_list "$box")"
+		[[ -n "$wanted" ]] || { log_skip "$box: no extensions listed"; continue; }
+		if ! podman container exists "$box" 2>/dev/null; then
+			log_skip "$box: box does not exist"
+			continue
+		fi
+		# Each box has its own ~/.vscode-server (volume in distrobox.ini). A box
+		# created before the volume was added would install into the shared
+		# directory, so it is skipped until it is recreated.
+		if [[ -n "$(box_volumes "$box")" ]] &&
+			! podman container inspect --format '{{range .Mounts}}{{.Destination}} {{end}}' "$box" 2>/dev/null | grep -q '\.vscode-server'; then
+			log_warn "$box: still without its own VS Code server directory - on the host: dev recreate $box"
+			continue
+		fi
+		# shellcheck disable=SC2016 # expanded inside the box
+		server="$(_box_exec "$box" sh -c 'ls -td "$HOME"/.vscode-server/bin/*/ 2>/dev/null | head -n1')"
+		if [[ -z "$server" ]]; then
+			log_skip "$box: VS Code was not attached yet (dev enter $box, code .), then re-run"
+			continue
+		fi
+		server="${server}bin/code-server"
+		installed="$(_box_exec "$box" "$server" --list-extensions 2>/dev/null || true)"
+		while IFS= read -r ext; do
+			if grep -qix "$ext" <<<"$installed"; then
+				log_skip "$box: $ext"
+			else
+				run _box_exec "$box" "$server" --install-extension "$ext" >/dev/null && log_ok "$box: $ext installed"
+			fi
+		done <<<"$wanted"
+	done < <(_vscode_attach_boxes)
 	return 0
 }
 
@@ -116,6 +154,7 @@ vscode_desktop_flags() {
 vscode_stage() {
 	vscode_hide_host_install
 	vscode_desktop_flags
+	vscode_attach_configs
 	vscode_local_extensions
 	vscode_remote_extensions
 }

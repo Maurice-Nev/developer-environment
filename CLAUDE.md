@@ -25,7 +25,7 @@ Neuer Linux-Rechner → `git clone` → `./bootstrap.sh`. Danach ist alles wie a
 - `bootstrap.sh` → `bin/dev setup` (Stufen: host, userland, dotfiles, shell, terminal, git, usb, vscode)
 - `lib/` (common, dotfiles, gitprofiles, boxes, vscode, usb, doctor, terminal, outdated), `host/` (Adapter atomic/dnf/apt/pacman, userland.sh, versions.env)
 - `home/` = chezmoi-Source (`.chezmoiroot`); Daten in `home/.chezmoidata/` (z. B. `vscode.yaml`: Settings und Extensions)
-- `images/<name>/Containerfile`, `boxes/distrobox.ini`
+- `images/<name>/Containerfile` und `images/<name>/extensions.txt`, `boxes/distrobox.ini`
 - `tests/unit/*.bats` (bats, Fake-Engine), `tests/hosts/run.sh`, `Makefile`
 
 ## Stand (2026-12-16)
@@ -47,7 +47,7 @@ Bekannte Probleme:
 ## Box `esp` (2026-12-16)
 - `images/esp/Containerfile` (FROM devenv-dev:current, dazu python3, usbutils, picocom), `[esp]` in `boxes/distrobox.ini`.
 - USB: Setup-Stufe `usb` installiert die PlatformIO-udev-Regeln (gepinnt in `host/versions.env`) nach `/etc/udev/rules.d`. Sie braucht sudo und muss auf dem Host laufen.
-- Extensions pro Box in `home/.chezmoidata/vscode.yaml` (`box_extensions`), installiert mit `dev setup --stage vscode` über `podman exec` (funktioniert auch aus Boxen). `esp` hat ein eigenes `~/.vscode-server` (Volume in `boxes/distrobox.ini`, Host-Seite `~/.local/share/devenv/vscode-server/esp`), `dev` nutzt das gemeinsame.
+- Extensions pro Box in `images/<box>/extensions.txt` (neben dem Containerfile), zusätzlich zu den globalen `local_extensions` in `vscode.yaml`. Jede Box hat ein eigenes `~/.vscode-server` (Volume in `boxes/distrobox.ini`, Host-Seite `~/.local/share/devenv/vscode-server/<box>`). Installiert mit `dev setup --stage vscode` über `podman exec`; Attach-Configs (`nameConfigs/<box>.json`) erzeugt dieselbe Stufe für jede Box.
 - Offen ist die Abnahme: ESP-Projekt bauen und über USB flashen (Board anstecken, `dev enter esp`, `code .`).
 
 ## Danach

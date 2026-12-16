@@ -11,7 +11,7 @@ Die **Daten** liegen außerhalb und müssen extra gesichert werden. Diese Seite 
 | Git-Grundkonfiguration, SSH-Config ohne Keys | `home/dot_gitconfig`, `home/private_dot_ssh/config` |
 | Tools in festen Versionen (chezmoi, mise, fzf, zoxide, eza) | `host/versions.env` |
 | Boxen und ihre Pakete | `images/*/Containerfile`, `boxes/distrobox.ini` |
-| VS Code: Settings und Extensions | `home/.chezmoidata/vscode.yaml` |
+| VS Code: Settings und Extensions | `home/.chezmoidata/vscode.yaml`, pro Box `images/<box>/extensions.txt` |
 | Terminal-Schrift und Farben (Ptyxis) | Stufe `terminal`, Palette unter `home/dot_local/share/org.gnome.Ptyxis/` |
 | Globale Runtime-Versionen (z. B. Node 24) | `home/dot_config/mise/config.toml` |
 
@@ -29,7 +29,7 @@ Boxen, Images und installierte Runtimes werden auf dem neuen Rechner **neu gebau
 | Datenbanken und Services (Compose) | Podman-Volumes (`podman volume ls`) oder `~/src/<projekt>/.data` | Siehe unten. |
 | Login-Daten von CLIs | `gh auth login`, `glab auth login` | Neu einloggen statt kopieren. |
 
-Nicht sichern müssen: `~/.local/share/mise` (Runtimes, per `mise install` neu), `~/.cache`, `~/.vscode-server` (lädt VS Code neu), Container-Images.
+Nicht sichern müssen: `~/.local/share/mise` (Runtimes, per `mise install` neu), `~/.cache`, `~/.vscode-server` und `~/.local/share/devenv/vscode-server` (lädt VS Code neu), Container-Images.
 
 ### Ungepushte Arbeit finden
 

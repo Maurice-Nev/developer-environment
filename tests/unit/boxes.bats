@@ -73,3 +73,12 @@ localhost/devenv-dev:20260102-0000" ]
 	run lib boxes.sh box_volumes dev
 	[ -z "$output" ]
 }
+
+@test "box_extension_list reads images/<box>/extensions.txt without comments" {
+	run lib vscode.sh box_extension_list esp
+	[ "$status" -eq 0 ]
+	[[ "$output" == *platformio.platformio-ide* ]]
+	[[ "$output" != *"#"* ]]
+	run lib vscode.sh box_extension_list nosuchbox
+	[ -z "$output" ]
+}

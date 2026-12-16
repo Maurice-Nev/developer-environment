@@ -1,0 +1,5 @@
+# VS Code extensions for the box "esp" (one per line, # = comment).
+# On top of the central VS Code's own extensions. Install: dev setup --stage vscode
+platformio.platformio-ide
+wokwi.wokwi-vscode
+ms-vscode.cpptools

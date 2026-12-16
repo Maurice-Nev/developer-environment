@@ -158,9 +158,24 @@ doctor_vscode() {
 		python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$HOME/.config/Code/User/settings.json" 2>/dev/null &&
 		_ok "settings.json is plain JSON (chezmoi can merge it)" ||
 		_warn "settings.json is not plain JSON (comments?)" "remove // comments, then chezmoi apply"
-	compgen -G "$HOME/.vscode-server/bin/*" >/dev/null &&
-		_ok "VS Code server present in the boxes' home" ||
-		_warn "VS Code never attached to a box" "dev enter dev, then: code ."
+	local box server
+	while IFS= read -r box; do
+		[[ "$box" == "${DEVENV_VSCODE_BOX:-vscode}" ]] && continue
+		engine container inspect "$box" >/dev/null 2>&1 || continue
+		if [[ -z "$(box_volumes "$box")" ]]; then
+			_warn "$box: no own VS Code server directory (extensions shared with other boxes)" \
+				"add volume=\$HOME/.local/share/devenv/vscode-server/$box:\$HOME/.vscode-server to [$box] in boxes/distrobox.ini, then dev recreate $box"
+			continue
+		fi
+		server="$(box_volumes "$box" | head -n1)"
+		if ! engine container inspect --format '{{range .Mounts}}{{.Destination}} {{end}}' "$box" 2>/dev/null | grep -q '\.vscode-server'; then
+			_warn "$box: created before its VS Code server volume was added" "dev recreate $box"
+		elif compgen -G "$server/bin/*" >/dev/null; then
+			_ok "$box: own VS Code server"
+		else
+			_warn "$box: VS Code never attached" "dev enter $box, then: code ."
+		fi
+	done < <(box_names)
 }
 
 doctor_usb() {

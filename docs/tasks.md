@@ -74,3 +74,4 @@ Für die echte Abnahme (1.14) auf Bazzite noch offen:
 - [x] `dev prune`: alte Image-Versionen löschen (behält die zwei neuesten, `:current` und alles in Benutzung)
 - [x] `dev outdated`: Pins mit Upstream vergleichen (Tools, Plugins, Basis-Image-Digest, Hinweis auf neue Fedora-Version)
 - [x] eza als `ls` (`ls --tree`, `lt`), gepinnt in `host/versions.env`
+- [x] Eigener VS-Code-Server pro Box (Volume), Extensions pro Box in `images/<box>/extensions.txt`, Attach-Configs automatisch für jede Box
