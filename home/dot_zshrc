@@ -6,10 +6,11 @@
 # ---------------------------------------------------------------- banner
 # Once per terminal window: not in nested shells, `dev enter` (the variable is
 # passed on), VS Code terminals or narrow windows. Must print before the
-# instant prompt. Any ANSI/text art works: ~/.config/zsh/banner.ans.
+# instant prompt. Any ANSI/text art works: ~/.config/zsh/banner.ans
+# (e.g. made from an image with `chafa -f symbols --symbols half+space`).
 if [[ -o interactive && -t 1 && -z $DEVENV_BANNER_SHOWN && $TERM_PROGRAM != vscode ]]; then
   export DEVENV_BANNER_SHOWN=1
-  if [[ -r ${XDG_CONFIG_HOME:-$HOME/.config}/zsh/banner.ans ]] && (( COLUMNS >= 62 )); then
+  if [[ -r ${XDG_CONFIG_HOME:-$HOME/.config}/zsh/banner.ans ]] && (( COLUMNS >= 44 )); then
     print -r -- "$(<${XDG_CONFIG_HOME:-$HOME/.config}/zsh/banner.ans)"
   fi
 fi
