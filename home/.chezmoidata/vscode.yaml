@@ -23,6 +23,41 @@ vscode:
     workbench.colorTheme: Default Dark Modern
     workbench.colorCustomizations:
       "[Default Dark Modern]":
+        # backgrounds: one step darker than Dark Modern (#1f1f1f / #181818),
+        # same near-black as the terminal (#121214)
+        editor.background: "#161618"
+        editorGutter.background: "#161618"
+        editorGroupHeader.tabsBackground: "#111113"
+        tab.activeBackground: "#161618"
+        tab.inactiveBackground: "#111113"
+        tab.unfocusedActiveBackground: "#161618"
+        tab.border: "#111113"
+        sideBar.background: "#111113"
+        sideBarSectionHeader.background: "#111113"
+        activityBar.background: "#111113"
+        titleBar.activeBackground: "#111113"
+        titleBar.inactiveBackground: "#111113"
+        statusBar.background: "#111113"
+        statusBar.noFolderBackground: "#111113"
+        panel.background: "#111113"
+        terminal.background: "#121214"
+        breadcrumb.background: "#161618"
+        editorWidget.background: "#1b1c1f"
+        editorHoverWidget.background: "#1b1c1f"
+        editorSuggestWidget.background: "#1b1c1f"
+        quickInput.background: "#1b1c1f"
+        menu.background: "#1b1c1f"
+        notifications.background: "#1b1c1f"
+        input.background: "#1f2024"
+        dropdown.background: "#1f2024"
+        # borders between the areas, slightly darker as well
+        sideBar.border: "#222226"
+        activityBar.border: "#222226"
+        titleBar.border: "#222226"
+        statusBar.border: "#222226"
+        panel.border: "#222226"
+        editorGroupHeader.tabsBorder: "#222226"
+        editorGroup.border: "#222226"
         # accents
         focusBorder: "#a3161f"
         activityBar.activeBorder: "#e02424"
