@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
-# VS Code stage: install the local (UI-side) extensions listed in
-# home/.chezmoidata/vscode.yaml into the central VS Code. Remote extensions
-# are installed by VS Code itself on attach (dev.containers.defaultExtensions).
+# VS Code stage: install the extensions listed in home/.chezmoidata/vscode.yaml.
+# - local_extensions: into the central VS Code (UI side)
+# - remote_extensions: into the boxes, with the VS Code server CLI that VS Code
+#   put into ~/.vscode-server on the first attach. Dev Containers' own
+#   mechanisms (defaultExtensions, attach config) do not install them for
+#   attached containers. ~/.vscode-server is in the shared home, so installing
+#   once covers every box.
 # shellcheck shell=bash
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
@@ -18,11 +22,45 @@ _vscode_cli() {
 	fi
 }
 
+_vscode_list() {
+	"${USERLAND_BIN:-$HOME/.local/bin}/chezmoi" execute-template \
+		"{{ range .vscode.$1 }}{{ . }}{{ \"\\n\" }}{{ end }}" 2>/dev/null
+}
+
+vscode_remote_extensions() {
+	log_step "VS Code: extensions in the boxes"
+	local server box="${DEVENV_DEFAULT_BOX:-dev}" installed ext
+	server="$(ls -td "$HOME"/.vscode-server/bin/*/ 2>/dev/null | head -n1)"
+	if [[ -z "$server" ]]; then
+		log_skip "VS Code was not attached to a box yet; open it once (code . in a box), then re-run"
+		return 0
+	fi
+	server="${server}bin/code-server"
+	if ! has podman || ! podman container exists "$box" 2>/dev/null; then
+		log_skip "box '$box' does not exist"
+		return 0
+	fi
+	installed="$(distrobox enter "$box" -- "$server" --list-extensions 2>/dev/null || true)"
+	while IFS= read -r ext; do
+		[[ -n "$ext" ]] || continue
+		if grep -qix "$ext" <<<"$installed"; then
+			log_skip "$ext"
+		else
+			run distrobox enter "$box" -- "$server" --install-extension "$ext" >/dev/null && log_ok "$ext installed"
+		fi
+	done < <(_vscode_list remote_extensions)
+	return 0
+}
+
 vscode_stage() {
+	vscode_local_extensions
+	vscode_remote_extensions
+}
+
+vscode_local_extensions() {
 	log_step "VS Code: local extensions"
 	local wanted installed ext
-	wanted="$("${USERLAND_BIN:-$HOME/.local/bin}/chezmoi" execute-template \
-		'{{ range .vscode.local_extensions }}{{ . }}{{ "\n" }}{{ end }}' 2>/dev/null)" || {
+	wanted="$(_vscode_list local_extensions)" || {
 		log_warn "could not read extension list (chezmoi not initialised?)"
 		return 0
 	}
