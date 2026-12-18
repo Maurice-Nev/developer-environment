@@ -81,7 +81,11 @@ _devenv_cached_init() {
 }
 # mise switches runtime versions on cd; it never installs anything on its own
 # (auto_install = false in ~/.config/mise/config.toml).
-_devenv_cached_init mise mise activate zsh
+# Its first run here may warn about missing runtimes (e.g. after a host
+# upgrade gives a new platform dir). Output at this point breaks the instant
+# prompt, and the devenv_missing prompt segment shows the same, so stderr is
+# dropped for activation only; warnings on cd still show.
+_devenv_cached_init mise mise activate zsh 2>/dev/null
 _devenv_cached_init fzf fzf --zsh
 _devenv_cached_init zoxide zoxide init zsh
 

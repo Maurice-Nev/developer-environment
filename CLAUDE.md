@@ -4,7 +4,7 @@ Kontext für Claude-Sessions in diesem Repo, auf dem Host und in den Boxen.
 Ausführlich: [docs/plan.md](docs/plan.md), Entscheidungen: [docs/decisions.md](docs/decisions.md), Stand: [docs/tasks.md](docs/tasks.md).
 
 ## Ziel
-Neuer Linux-Rechner → `git clone` → `./bootstrap.sh`. Danach ist alles wie auf dem Hauptrechner: zsh + Powerlevel10k, Dotfiles (chezmoi), Runtimes (mise), Dev-Boxen aus Containerfiles (Distrobox), ein zentrales VS Code in einer Box. Die Host-Distribution ist austauschbar. Aktuell läuft Bazzite-DX 44 (atomic).
+Neuer Linux-Rechner → `git clone` → `./bootstrap.sh`. Danach ist alles wie auf dem Hauptrechner: zsh + Powerlevel10k, Dotfiles (chezmoi), Runtimes (mise), Dev-Boxen aus Containerfiles (Distrobox), ein zentrales VS Code in einer Box. Die Host-Distribution ist austauschbar. Aktuell läuft Bazzite-DX 45 (atomic; Boxen weiter auf Fedora 44).
 
 ## Regeln
 - Nichts Teures oder Zerstörerisches automatisch: Images nur mit `dev build`, Boxen nur mit Rückfrage neu erstellen, Runtimes nie automatisch installieren.
