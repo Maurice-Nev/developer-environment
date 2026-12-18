@@ -1,14 +1,16 @@
 # Project helpers - managed by chezmoi (developer-environment).
-#   p [name]   jump to a project (fzf), then show what it needs
+#   p [name]   jump to a project (fzf)
 #   pi         project info: box, git identity, versions, package manager
 #   prep       install what this project needs (runtimes + dependencies), asks first
 #   cheat      list all shortcuts
+# Runtimes a git project asks for but are missing: hint on cd, prompt segment.
 # Python: a .venv in the project (or a parent up to the git root) is activated
 # on cd and deactivated when you leave.
 
 # ---------------------------------------------------------------- helpers
 
-# _proj_root: git root of $PWD, or $PWD (no subprocess).
+# _proj_root: git root of $PWD in REPLY (no subprocess). Outside a git
+# project: REPLY=$PWD and status 1.
 _proj_root() {
   local d=$PWD
   while [[ $d != / ]]; do
@@ -16,6 +18,7 @@ _proj_root() {
     d=${d:h}
   done
   REPLY=$PWD
+  return 1
 }
 
 # _proj_pm: package manager / dependency tool of the project in $PWD.
@@ -48,10 +51,49 @@ _proj_venv() {
   python3 -m venv .venv && _proj_auto_venv
 }
 
-# _proj_missing: runtimes this directory asks for that are not installed.
+# _proj_missing: runtimes the current git project asks for (a version file or
+# mise.toml inside the project) that are not installed, as tool@version lines.
+# Outside git projects and for global defaults nothing is reported.
 _proj_missing() {
   (( $+commands[mise] )) || return 0
-  mise ls --current --missing --no-header 2>/dev/null | awk '{print $1"@"$2}'
+  _proj_root || return 0
+  setopt local_options extended_glob
+  local root=${REPLY:A} line src
+  for line in ${(f)"$(mise ls --current --missing --no-header 2>/dev/null)"}; do
+    # "<tool>  <version> (missing)  <source file>  <requested>"
+    src=${line#*\(missing\)}
+    src=${src##[[:space:]]##}
+    src=${src%[[:space:]]##[^[:space:]]##}
+    src=${${src%%[[:space:]]##}/#\~/$HOME}
+    [[ ${src:A} == $root/* ]] && print -r -- "${${=line}[1]}@${${=line}[2]}"
+  done
+  return 0
+}
+
+# ---------------------------------------------------------------- missing runtimes
+# _devenv_missing holds what _proj_missing reports here; the prompt segment
+# devenv_missing (p10k-devenv.zsh) shows it. Updated on cd and after commands
+# that install runtimes, never while drawing the prompt. On cd a hint is
+# printed once per project (not again for its subdirectories).
+typeset -g _devenv_missing="" _proj_missing_seen=""
+_proj_missing_check() {  # $1 = print: announce a newly entered project
+  _devenv_missing=${(j: :)${(f)"$(_proj_missing)"}}
+  local key=""
+  if [[ -n $_devenv_missing ]]; then _proj_root; key="$REPLY|$_devenv_missing"; fi
+  if [[ $1 == print && -n $key && $key != "$_proj_missing_seen" ]]; then
+    print -P "%F{yellow}⚠ missing: ${_devenv_missing//@/ } → prep%f"
+  fi
+  _proj_missing_seen=$key
+}
+_proj_missing_chpwd() { _proj_missing_check print }
+_proj_missing_preexec() {
+  [[ $1 == (prep|minstall|mise|mupgrade)(| *) ]] && typeset -g _proj_missing_dirty=1
+  return 0
+}
+_proj_missing_precmd() {
+  (( ${_proj_missing_dirty:-0} )) || return 0
+  _proj_missing_dirty=0
+  _proj_missing_check
 }
 
 # ---------------------------------------------------------------- python venv on cd
@@ -76,7 +118,11 @@ _proj_auto_venv() {
 }
 autoload -Uz add-zsh-hook
 add-zsh-hook chpwd _proj_auto_venv
+add-zsh-hook chpwd _proj_missing_chpwd
+add-zsh-hook preexec _proj_missing_preexec
+add-zsh-hook precmd _proj_missing_precmd
 _proj_auto_venv
+_proj_missing_check
 
 # ---------------------------------------------------------------- commands
 
@@ -109,10 +155,10 @@ pi() {
 
 # prep: install runtimes (mise) and dependencies of this project. Asks first.
 prep() {
-  local missing line answer
+  local line answer
   local -a steps
-  missing=$(_proj_missing | tr '\n' ' ')
-  [[ -n ${missing// } ]] && steps+=("runtimes|mise install")
+  local -a runtimes=(${(f)"$(_proj_missing)"})
+  (( $#runtimes )) && steps+=("runtimes|mise install ${(j: :)${(u)runtimes%%@*}}")
   while IFS= read -r line; do [[ -n $line ]] && steps+=("$line"); done < <(_proj_deps)
   if (( ! $#steps )); then
     print -P "%F{green}nothing to do here%f (runtimes installed, no dependency file found)"
@@ -150,11 +196,8 @@ cheat() {
 
 # p: jump to a project, then a short look at what it needs.
 p() {
-  local root="$HOME/${DEVENV_PROJECTS_DIR:-src}" dir missing
+  local root="$HOME/${DEVENV_PROJECTS_DIR:-src}" dir
   dir=$(cd "$root" && find . -mindepth 2 -maxdepth 4 -name .git -type d -prune 2>/dev/null \
     | sed 's|/\.git$||; s|^\./||' | sort | fzf --query="${1:-}" --select-1) || return
-  cd -- "$root/$dir" || return
-  missing=$(_proj_missing | tr '\n' ' ')
-  [[ -n ${missing// } ]] && print -P "%F{yellow}missing runtimes: $missing-> prep%f"
-  return 0
+  cd -- "$root/$dir"  # missing runtimes are announced by the cd hook
 }

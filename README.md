@@ -40,7 +40,9 @@ Danach von Hand:
 - **Übersicht aller Befehle:** `cheat`.
 - **Projekt öffnen:** `p` (Auswahl mit fzf, `p name` filtert), dann `pi` (Box, Git-Identität,
   Versionen, Abhängigkeiten) und `prep` (installiert fehlende Runtimes und Abhängigkeiten,
-  fragt vorher). Fehlt eine Version, meldet mise das schon beim `cd`. Eine `.venv` im Projekt
+  fragt vorher). Verlangt ein Git-Projekt eine Version, die fehlt (`.nvmrc`, `mise.toml` …
+im Projekt), steht das beim Betreten einmal im Terminal und als `⚠`-Segment im Prompt.
+Außerhalb von Git-Projekten und für globale Standardversionen bleibt es still. Eine `.venv` im Projekt
   wird beim `cd` automatisch aktiviert.
 
 - **Prüfen:** `dev doctor` geht alles durch (Host, Tools, Dotfiles, Runtimes, Git-Profile,

@@ -38,7 +38,7 @@ Fertig und auf diesem Rechner im Einsatz:
 - `dev doctor` (read-only Gesamtcheck mit Fix-Hinweisen), bats-Unit-Tests
 - `dev prune` (alte Images), `dev outdated` (Pins prüfen), `ls` = eza mit `--tree`, Ptyxis-Palette per Stufe `terminal`
 - Umzug/Backup: `docs/migration.md`
-- Projekt-Helfer (`home/dot_config/zsh/project.zsh`): `p`, `pi`, `prep`, `cheat`, `.venv` automatisch beim `cd`; mise meldet fehlende Versionen beim `cd`. Im Prompt: Segment `devenv_missing` (fehlende Runtime, geprüft nur bei `cd` und nach prep/minstall/mise) und `virtualenv`
+- Projekt-Helfer (`home/dot_config/zsh/project.zsh`): `p`, `pi`, `prep`, `cheat`, `.venv` automatisch beim `cd`; fehlende Runtimes nur in Git-Projekten und nur, wenn das Projekt selbst die Version verlangt: Hinweis einmal beim Betreten, Prompt-Segment `devenv_missing` (geprüft bei `cd` und nach prep/minstall/mise); mises eigene Warnung ist aus (`status.missing_tools = "never"`). Dazu Segment `virtualenv`
 - VS Code schreibt seinen Git-Credential-Helper nach `/etc/gitconfig` der Box statt ins geteilte `~/.gitconfig` (`dev.containers.gitCredentialHelperConfigLocation: system`)
 
 Bekannte Probleme:
