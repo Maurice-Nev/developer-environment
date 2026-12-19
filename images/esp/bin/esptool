@@ -1,0 +1,13 @@
+#!/bin/sh
+# esptool in the box: the copy PlatformIO flashes with (package tool-esptoolpy
+# in the shared ~/.platformio), run by PlatformIO's python. So the CLI and
+# `pio run -t upload` always use the same esptool version.
+core="${PLATFORMIO_CORE_DIR:-$HOME/.platformio}"
+python="$core/penv/bin/python"
+script="$core/packages/tool-esptoolpy/esptool.py"
+if [ ! -x "$python" ] || [ ! -f "$script" ]; then
+	echo "esptool: PlatformIO's esptool not found ($script)." >&2
+	echo "Build an espressif32 project once (pio run); PlatformIO then installs it." >&2
+	exit 127
+fi
+exec "$python" "$script" "$@"

@@ -1,7 +1,8 @@
 # ESP / embedded box. Builds on the dev image (same shell, toolchain, podman
 # access) and adds what PlatformIO and flashing over USB need.
 # PlatformIO Core itself is installed by the PlatformIO IDE extension into
-# ~/.platformio (shared home); its toolchains live there too.
+# ~/.platformio (shared home); its toolchains live there too. bin/ puts its
+# pio and esptool on PATH.
 # Build order: `dev build dev` first (dev build all does that).
 
 FROM localhost/devenv-dev:current
@@ -14,3 +15,7 @@ RUN dnf install -y --setopt=install_weak_deps=False \
         usbutils libusb1 hidapi \
         picocom minicom \
     && dnf clean all
+
+# pio and esptool from ~/.platformio, without its venv on PATH (adds to the
+# dev image's helpers in /usr/local/bin).
+COPY bin/ /usr/local/bin/

@@ -1,0 +1,12 @@
+#!/bin/sh
+# pio in the box: PlatformIO Core lives in the shared home (installed by the
+# PlatformIO IDE extension into ~/.platformio), its venv is not on PATH.
+# Only pio is wrapped: penv/bin on PATH would shadow python and pip.
+core="${PLATFORMIO_CORE_DIR:-$HOME/.platformio}"
+pio="$core/penv/bin/pio"
+if [ ! -x "$pio" ]; then
+	echo "pio: PlatformIO Core not found ($pio)." >&2
+	echo "Open a PlatformIO project with 'code .'; the PlatformIO IDE extension installs it." >&2
+	exit 127
+fi
+exec "$pio" "$@"
