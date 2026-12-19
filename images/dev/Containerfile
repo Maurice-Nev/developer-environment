@@ -37,5 +37,19 @@ RUN dnf install -y --setopt=install_weak_deps=False podman-remote docker-compose
     && ln -s /usr/libexec/docker/cli-plugins/docker-compose /usr/local/bin/docker-compose \
     && dnf clean all
 
-# 4) Small helpers (change most often -> last layer).
+# 4) Desktop Python apps (GTK4 GUIs, uinput input, screen capture via the
+#    ScreenCast portal + PipeWire). These bindings belong to the system
+#    python3 (/usr/bin/python3), not to a mise python or a plain venv.
+#    Wayland, D-Bus, PipeWire and /dev/uinput are shared by distrobox.
+#    Needed although no package requires them (weak deps are off):
+#    gobject-introspection ships cairo-1.0.typelib (Gtk-4.0 fails without it),
+#    libglvnd-gles is GTK's GL fallback when Vulkan fails (else it aborts).
+RUN dnf install -y --setopt=install_weak_deps=False \
+        python3-gobject gobject-introspection gtk4 adwaita-icon-theme \
+        mesa-dri-drivers libglvnd-gles \
+        python3-pillow \
+        gstreamer1 gstreamer1-plugins-base pipewire-gstreamer \
+    && dnf clean all
+
+# 5) Small helpers (change most often -> last layer).
 COPY bin/ /usr/local/bin/
