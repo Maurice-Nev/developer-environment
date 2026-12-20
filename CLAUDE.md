@@ -50,7 +50,7 @@ Bekannte Probleme:
 - `pio` und `esptool` sind Wrapper in `images/esp/bin/` (→ `/usr/local/bin`) für das PlatformIO in `~/.platformio`. Dessen venv kommt absichtlich nicht in den PATH, es würde `python` und `pip` verdecken. `esptool` ist die Kopie, mit der PlatformIO auch flasht.
 - USB: Setup-Stufe `usb` installiert die PlatformIO-udev-Regeln (gepinnt in `host/versions.env`) nach `/etc/udev/rules.d`. Sie braucht sudo und muss auf dem Host laufen.
 - Extensions pro Box in `images/<box>/extensions.txt` (neben dem Containerfile), zusätzlich zu den globalen `local_extensions` in `vscode.yaml`. Jede Box hat ein eigenes `~/.vscode-server` (Volume in `boxes/distrobox.ini`, Host-Seite `~/.local/share/devenv/vscode-server/<box>`). Installiert mit `dev setup --stage vscode` über `podman exec`; Attach-Configs (`nameConfigs/<box>.json`) erzeugt dieselbe Stufe für jede Box.
-- Abnahme erledigt (2026-12-20): Blink-Test (`esp32dev`, Arduino) in der Box gebaut, über den USB-Anschluss des Boards (CH340, `/dev/ttyUSB0`) geflasht, serielle Ausgabe geprüft. Den Weg über `code .` und die PlatformIO-Buttons hat noch niemand getestet.
+- Abnahme erledigt (2026-12-20): Blink-Test (`esp32dev`, Arduino) in der Box gebaut, über den USB-Anschluss des Boards (CH340, `/dev/ttyUSB0`) geflasht, serielle Ausgabe geprüft. `code .` (VS Code an die Box angehängt) funktioniert ebenfalls, vom Nutzer bestätigt.
 
 ## Danach
 VM-Abnahme, GitHub Actions, Flatpak-Liste (siehe `docs/tasks.md`).
