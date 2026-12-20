@@ -35,7 +35,7 @@ Legende: `[ ]` offen · `[~]` in Arbeit · `[x]` erledigt
 - [x] 2b.1 (Box läuft; udev-Regeln als Stufe `usb`, auf dem Host noch auszuführen) `images/esp/Containerfile` + `[esp]` in `boxes/distrobox.ini`, USB/Seriell-Zugriff (keep-groups, dialout/udev)
 - [x] 2b.2 Extensions pro Box (`vscode.yaml` → `box_extensions`). Dateien liegen geteilt in `~/.vscode-server`, die ESP-Extensions aktivieren sich aber nur in passenden Projekten (PlatformIO nur bei `platformio.ini`)
 - [x] 2b.3 Attach-Config `esp.json`, `dev setup --stage vscode` pro Box (läuft auch aus einer Box heraus)
-- [ ] 2b.4 **Abnahme:** ESP-Projekt mit PlatformIO bauen und über USB flashen
+- [x] 2b.4 **Abnahme:** ESP-Projekt mit PlatformIO bauen und über USB flashen (2026-12-20: Blink-Test mit `esp32dev`/Arduino in der Box gebaut, über den Board-USB (CH340) geflasht, serielle Ausgabe geprüft; der Weg über `code .` ist noch ungetestet)
 
 ## Scheibe 3: `dev`-CLI vollständig
 
