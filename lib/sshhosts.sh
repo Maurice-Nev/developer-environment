@@ -267,11 +267,12 @@ _sh_sync_vscode() {
 	# shellcheck source=vscode.sh
 	source "$DEVENV_ROOT/lib/vscode.sh"
 	vscode_ssh_projects
+	log_info "hosts changed: update your backup with sshz export"
 }
 
 _sh_check_name() {
 	[[ "$1" =~ ^[A-Za-z0-9._-]+$ ]] || die "invalid host name '$1' (letters, digits, . _ -)"
-	case "$1" in add | edit | rm | remove | delete | list) die "'$1' is a sshz subcommand; choose another name" ;; esac
+	case "$1" in add | edit | rm | remove | delete | list | backup | restore | export | import) die "'$1' is a sshz subcommand; choose another name" ;; esac
 }
 
 # ---------------------------------------------------------------- commands

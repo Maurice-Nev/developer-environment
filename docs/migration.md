@@ -21,7 +21,7 @@ Boxen, Images und installierte Runtimes werden auf dem neuen Rechner **neu gebau
 
 | Was | Pfad | Hinweis |
 |---|---|---|
-| SSH-Keys | `~/.ssh/id_*` | Am besten im Passwortmanager (Bitwarden, KeePassXC, 1Password). Nie ins Repo. |
+| SSH-Keys, Server-Liste, known_hosts | `~/.ssh/id_*`, `~/.ssh/config.d/`, `~/.ssh/known_hosts` | `sshz export /pfad/zum/usb-stick` erzeugt eine mit Passwort verschlüsselte Datei, Passwort in den Passwortmanager (Passbolt). Zusätzlich Keys und Config als Text in Passbolt. Nie ins Repo. |
 | GPG-Keys (falls genutzt) | `gpg --export-secret-keys --armor` | Ebenfalls in den Passwortmanager. |
 | Git-Profile | `~/.config/git/profiles/*.gitconfig` | Enthalten Name, E-Mail und Key-Pfad. Klein, lassen sich aber auch mit `dev git-profile add` neu anlegen. |
 | Projekte | `~/src` | Alles, was gepusht ist, kommt per `git clone` zurück. Ungepushte Branches und Stashes vorher pushen oder mitsichern. |
@@ -59,7 +59,7 @@ Bei Datenbanken ist ein Dump robuster als das Volume (z. B. `pg_dump`, `mysqldum
 **Auf dem alten Rechner**
 
 1. Alles pushen (siehe „Ungepushte Arbeit finden“), auch dieses Repo.
-2. SSH-/GPG-Keys im Passwortmanager prüfen.
+2. `sshz export /pfad/zum/usb-stick` (SSH-Keys, Server-Liste), GPG-Keys im Passwortmanager prüfen.
 3. Volumes oder DB-Dumps sichern, falls Services laufen.
 4. Optional: `~/.config/git/profiles/` und `~/.zshrc.local` mitnehmen.
 
@@ -70,7 +70,7 @@ Bei Datenbanken ist ein Dump robuster als das Volume (z. B. `pg_dump`, `mysqldum
    cd ~/src/private/git_projects/developer-environment
    ./bootstrap.sh
    ```
-2. SSH-Keys nach `~/.ssh/` legen, `chmod 600 ~/.ssh/id_*`.
+2. `sshz import /pfad/ssh-backup-DATUM.tar.gpg` (oder die Keys aus Passbolt nach `~/.ssh/` legen, `chmod 600 ~/.ssh/id_*`).
 3. Git-Profile anlegen oder zurückkopieren: `dev git-profile add …` bzw. Dateien nach `~/.config/git/profiles/`, dann `dev setup --stage git`.
 4. Boxen bauen: `dev build all && dev apply`.
 5. `dev setup --stage vscode` (Extensions), auf dem Host `dev setup --stage usb` (ESP-Boards).

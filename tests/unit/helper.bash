@@ -6,7 +6,7 @@ export DEVENV_ROOT="$REPO"
 common_setup() {
 	export HOME="$BATS_TEST_TMPDIR/home"
 	mkdir -p "$HOME"
-	export XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share"
+	export XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share" XDG_STATE_HOME="$HOME/.local/state"
 	export DEVENV_YES=0 DEVENV_DRY_RUN=0 NO_COLOR=1
 	unset CONTAINER_ID DEVENV_ADAPTER DEV_ENGINE
 	# Fake container engine: state comes from files in $FAKE_ENGINE_DIR.

@@ -33,6 +33,9 @@ Commands:
                          network tree: interfaces, VPN, SSH hosts, Proxmox VMs (also: nettree)
   ssh-host add [--scan [NET]]|edit|remove [NAME]
                          guided editing of SSH hosts in ~/.ssh/config.d (also: sshz add|edit|rm)
+  ssh-backup [PATH]      SSH keys, host list, known_hosts -> passphrase-encrypted file
+                         (PATH: file or folder, e.g. a USB stick; also: sshz export)
+  ssh-restore FILE       restore that on a new machine (also: sshz import)
   remote-shell [--remove] HOST...
                          own zsh in VS Code terminals on SSH hosts (folder + VS Code profile there)
   help                   show this help
@@ -160,6 +163,11 @@ main() {
 	net)
 		has python3 || die "dev net needs python3"
 		exec python3 "$DEVENV_ROOT/lib/nettree.py" "$@"
+		;;
+	ssh-backup | ssh-restore)
+		# shellcheck source=../lib/sshbackup.sh
+		source "$DEVENV_ROOT/lib/sshbackup.sh"
+		if [[ "$cmd" == ssh-backup ]]; then sshbackup_cmd "$@"; else sshrestore_cmd "$@"; fi
 		;;
 	ssh-host)
 		# shellcheck source=../lib/sshhosts.sh

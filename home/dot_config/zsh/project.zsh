@@ -195,6 +195,7 @@ cheat() {
   print -P "  %F{red}nettree%f      network tree: VPN, servers, Proxmox VMs;  %F{red}nettree --scan%f  also unknown devices"
   print -P "  %F{red}sshz add%f / %F{red}edit%f [host] / %F{red}rm%f [host]   guided: new server, change, remove (also VS Code folder)"
   print -P "  %F{red}sshz add --scan%f [net]   pick the new server from a network scan"
+  print -P "  %F{red}sshz export%f [path] / %F{red}import%f file   encrypted backup of keys and server list"
   print -P "%BBoxes%b (host terminal)"
   print -P "  %F{red}dev enter%f [box]   %F{red}dev status%f   %F{red}dev doctor%f   %F{red}dev update%f <box>   %F{red}dev help%f"
 }

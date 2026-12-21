@@ -87,6 +87,13 @@ Außerhalb von Git-Projekten und für globale Standardversionen bleibt es still.
   fremde Optionen bleiben) und `sshz rm [host]` (auf Wunsch auch Host-Key und Server-Shell).
   `sshz add --scan [NETZ]` sucht vorher unbekannte Geräte (wie `nettree --scan`, dazu ob Port 22
   offen ist), lässt eins auswählen und übernimmt IP und einen Namen aus dem DNS-Namen.
+- SSH sichern: `sshz export [PFAD]` (= `dev ssh-backup`) verschlüsselt `~/.ssh/config.d/`, alle
+  `~/.ssh/id_*` und `known_hosts` mit einem Passwort (gpg, AES256, zweimal abgefragt) in eine
+  Datei; PFAD ist eine Datei oder ein Ordner wie ein USB-Stick (`ssh-backup-DATUM.tar.gpg`), nie
+  in einem Git-Repo. `sshz import DATEI` (= `dev ssh-restore`) zeigt vorher, was neu ist oder
+  ersetzt wird, sichert Ersetztes, führt `known_hosts` zusammen, setzt die Rechte und
+  aktualisiert den VS-Code-Ordner. `dev doctor` meldet, wenn sich seit dem letzten Export etwas
+  geändert hat
   Dahinter steckt `dev ssh-host add|edit|remove`, auch mit Flags ohne Rückfragen
   (`--hostname`, `--user`, `--port`, `--key`, `--group`). Jede Gruppe ist eine Datei
   `~/.ssh/config.d/<gruppe>.conf`

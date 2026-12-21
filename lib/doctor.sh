@@ -195,6 +195,28 @@ doctor_usb() {
 	fi
 }
 
+doctor_ssh() {
+	log_step "SSH hosts and backup"
+	# shellcheck source=sshbackup.sh
+	source "$DEVENV_ROOT/lib/sshbackup.sh"
+	if [[ -z "$(sshbackup_files)" ]]; then
+		log_skip "no keys or hosts in $SSHBK_DIR"
+		return 0
+	fi
+	if [[ ! -f "$SSHBK_STAMP" ]]; then
+		_warn "no SSH backup yet (keys, ~/.ssh/config.d)" "sshz export /path/to/usb-stick (keep the passphrase in Passbolt)"
+		return 0
+	fi
+	local changed when
+	changed="$(sshbackup_changed | sed "s|^$SSHBK_DIR/||" | sort -u | paste -sd' ')"
+	when="$(cut -d' ' -f1 "$SSHBK_STAMP" | cut -dT -f1)"
+	if [[ -n "$changed" ]]; then
+		_warn "changed since the SSH backup of $when: $changed" "sshz export"
+	else
+		_ok "SSH backup of $when is up to date"
+	fi
+}
+
 doctor_run() {
 	DEVENV_PLATFORM_KEY="$(platform_key)"
 	doctor_host
@@ -202,6 +224,7 @@ doctor_run() {
 	doctor_dotfiles
 	doctor_runtimes
 	doctor_git
+	doctor_ssh
 	doctor_boxes
 	doctor_vscode
 	doctor_usb
