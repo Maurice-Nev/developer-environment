@@ -6,9 +6,14 @@ This machine -> active interfaces (LAN, Wi-Fi, VPN) -> the SSH hosts from
 through -> on Proxmox hosts their VMs and containers. Each host: ping,
 key login, devenv shell. Read-only; nothing is changed anywhere.
 
-usage: nettree.py [--scan] [--all] [--no-ssh]
-  --scan    also ping every address of the /24 networks of your hosts and
-            list devices that are not in the SSH config
+usage: nettree.py [--scan [NET,...]] [--all] [--no-ssh]
+  --scan    also look for devices that are not in the SSH config: ping
+            every address of the networks this machine is in and of the
+            /24 networks of your hosts (larger networks: the /24 around
+            this machine's address), plus devices in the ARP table that
+            do not answer ping
+  --scan NET[,NET]  only these networks, e.g. 192.168.68.0/22
+                    (at most 4096 addresses each)
   --all     also show interfaces that are down (docker0, virbr0, ...)
   --no-ssh  only ping (no SSH logins, no Proxmox details)
 """
@@ -199,19 +204,59 @@ def ssh_probe(host):
     return info
 
 
+MAX_SCAN = 4096
+
+
+def scan_defaults(ifaces, host_ips):
+    """Networks to scan without an explicit list, and notes about limits."""
+    nets, notes = set(), []
+    for ip in host_ips:
+        nets.add(ipaddress.ip_network(f"{ip}/24", strict=False))
+    for i in ifaces:
+        if not i["up"]:
+            continue
+        for a in i["addrs"]:
+            iface = ipaddress.ip_interface(a)
+            net = iface.network
+            if net.num_addresses > 1024:
+                net = ipaddress.ip_network(f"{iface.ip}/24", strict=False)
+                notes.append(f"{iface.network} on {i['name']} is large: scanning {net} "
+                             f"(--scan {iface.network} for all of it)")
+            nets.add(net)
+    return sorted(nets, key=lambda n: (n.network_address, n.prefixlen)), notes
+
+
+def arp_neighbours():
+    """ip -> state for IPv4 neighbours this machine has seen."""
+    _, out = run(["ip", "-j", "-4", "neigh"])
+    try:
+        return {n["dst"]: n.get("state", [""])[0] for n in json.loads(out or "[]")
+                if "lladdr" in n and n.get("state", [""])[0] not in ("FAILED", "INCOMPLETE")}
+    except (ValueError, KeyError, IndexError):
+        return {}
+
+
 def scan(networks, known):
+    """[(network, [(ip, ping_ms_or_None, name)])] of devices not in known."""
     addrs = [str(a) for n in networks for a in n.hosts() if str(a) not in known]
-    with ThreadPoolExecutor(64) as pool:
-        times = list(pool.map(ping, addrs))
-    found = []
-    for a, t in zip(addrs, times):
-        if t is not None:
-            try:
-                name = socket.gethostbyaddr(a)[0]
-            except OSError:
-                name = ""
-            found.append((a, t, name))
-    return found
+    with ThreadPoolExecutor(128) as pool:
+        times = dict(zip(addrs, pool.map(ping, addrs)))
+    neigh = arp_neighbours()
+    hits = [a for a in addrs if times[a] is not None or a in neigh]
+    with ThreadPoolExecutor(32) as pool:
+        names = dict(zip(hits, pool.map(reverse_name, hits)))
+    result = []
+    for n in networks:
+        rows = [(a, times[a], names[a]) for a in hits if ipaddress.ip_address(a) in n]
+        result.append((n, rows))
+    return result
+
+
+def reverse_name(ip):
+    try:
+        return socket.gethostbyaddr(ip)[0]
+    except OSError:
+        return ""
 
 
 # ---------------------------------------------------------------- drawing
@@ -269,7 +314,23 @@ def tree(lines):
 
 
 def main(argv):
-    opts = set(argv[1:])
+    args, opts, scan_nets = argv[1:], set(), None
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a == "--scan" and i + 1 < len(args) and not args[i + 1].startswith("-"):
+            try:
+                scan_nets = [ipaddress.ip_network(n.strip(), strict=False) for n in args[i + 1].split(",") if n.strip()]
+            except ValueError as e:
+                print(f"nettree: {e}", file=sys.stderr)
+                return 2
+            too_big = [n for n in scan_nets if n.num_addresses > MAX_SCAN]
+            if too_big:
+                print(f"nettree: {too_big[0]} is too large to ping (max {MAX_SCAN} addresses)", file=sys.stderr)
+                return 2
+            i += 1
+        opts.add(a)
+        i += 1
     unknown = opts - {"--scan", "--all", "--no-ssh", "-h", "--help"}
     if unknown or {"-h", "--help"} & opts:
         print(__doc__.strip())
@@ -345,20 +406,27 @@ def main(argv):
     print(tree(lines))
 
     if "--scan" in opts:
-        nets = sorted({ipaddress.ip_network(f"{resolved[h]['ip']}/24", strict=False)
-                       for _, h in groups if resolved[h]["ip"]}, key=str)
+        notes = []
+        if scan_nets is None:
+            scan_nets, notes = scan_defaults(ifaces, [r["ip"] for r in resolved.values() if r["ip"]])
         known = {r["ip"] for r in resolved.values() if r["ip"]}
+        known |= {ipaddress.ip_interface(a).ip.compressed for i in ifaces for a in i["addrs"]}
         for p in probes.values():
             for g in (p or {}).get("guests", []):
                 if g["ip"]:
                     known.add(g["ip"])
         print()
-        print(c(BOLD, "Other devices answering ping") + c(DIM, f"  ({', '.join(map(str, nets))})"))
-        found = scan(nets, known)
-        if not found:
-            print(c(DIM, "  none"))
-        for a, t, name in found:
-            print(f"  {a:<15} {status(t)}  {c(DIM, name)}")
+        print(c(BOLD, "Other devices") + c(DIM, "  (not in your SSH config, not a known VM)"))
+        for note in notes:
+            print(c(DIM, f"  note: {note}"))
+        lines = []
+        for net, rows in scan(scan_nets, known):
+            dev, _ = route_get(str(net.network_address + 1))
+            lines.append((1, c(BOLD, str(net)) + c(DIM, f"  via {dev}  {len(rows)} found")))
+            for a, t, name in rows:
+                mark = status(t) if t is not None else c(YELLOW, "◐ no ping (ARP)")
+                lines.append((2, f"{a:<15}  {mark}  {c(DIM, name)}"))
+        print("\n".join(tree([(0, "")] + lines).splitlines()[1:]))
     return 0
 
 

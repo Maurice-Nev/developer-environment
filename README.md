@@ -91,7 +91,10 @@ Außerhalb von Git-Projekten und für globale Standardversionen bleibt es still.
 - Netzwerk-Baum: `nettree` (= `dev net`) zeigt diesen Rechner mit seinen aktiven Schnittstellen
   (WLAN, LAN, VPN, wohin das Internet geht), darunter die SSH-Hosts nach Gruppe und dem Weg,
   über den sie erreichbar sind, mit Ping, Key-Login und eigener Shell; bei Proxmox-Hosts alle
-  VMs und Container. `--scan` pingt zusätzlich die /24-Netze und listet unbekannte Geräte,
+  VMs und Container. `--scan` sucht zusätzlich unbekannte Geräte: in den Netzen, in denen der
+  Rechner hängt (WLAN, LAN, VPN; große Netze nur das /24 um die eigene Adresse), und in den
+  /24-Netzen der Hosts, per Ping und ARP-Tabelle. `--scan 192.168.68.0/22,10.0.20.0/24` sucht
+  genau dort (max. 4096 Adressen je Netz). Geht auch in fremden Netzen ohne hinterlegte Hosts,
   `--no-ssh` nur Ping, `--all` auch inaktive Schnittstellen. Ändert nichts
 - Server-Ordner in VS Code: Steht in einer Datei `~/.ssh/config.d/<name>.conf` die Zeile
   `# vscode-group: Server-Felix`, legt `dev setup --stage vscode` in Project Manager (Seitenleiste)

@@ -29,7 +29,7 @@ Commands:
   git-profile list       show git profiles (identity per projects folder)
   git-profile add [NAME] [--dir D] [--name N] [--email E] [--host H] [--ssh-key K] [--default]
   git-profile remove NAME
-  net [--scan] [--all] [--no-ssh]
+  net [--scan [NET,...]] [--all] [--no-ssh]
                          network tree: interfaces, VPN, SSH hosts, Proxmox VMs (also: nettree)
   ssh-host add|edit|remove [NAME]
                          guided editing of SSH hosts in ~/.ssh/config.d (also: sshz add|edit|rm)

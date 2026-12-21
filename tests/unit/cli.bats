@@ -96,3 +96,12 @@ setup() { common_setup; }
 	run "$REPO/bin/dev" net --bogus
 	[ "$status" -eq 2 ]
 }
+
+@test "net --scan rejects networks that are too large or invalid (needs python3)" {
+	command -v python3 >/dev/null || skip "python3 not available"
+	run "$REPO/bin/dev" net --scan 10.0.0.0/16
+	[ "$status" -eq 2 ]
+	[[ "$output" == *"too large"* ]]
+	run "$REPO/bin/dev" net --scan bogus
+	[ "$status" -eq 2 ]
+}
