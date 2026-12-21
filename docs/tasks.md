@@ -53,6 +53,7 @@ Legende: `[ ]` offen · `[~]` in Arbeit · `[x]` erledigt
 - [x] 4.4 Doku: Backup und Migration → `docs/migration.md` (Troubleshooting steckt in `dev doctor`)
 - [ ] 4.5 VM-Abnahme nach `tests/vm-checklist.md` (Bazzite + Nicht-Fedora)
 - [ ] 4.6 Optional: Images über GitHub Actions nach GHCR bauen
+- [x] 4.7 `dev remote-shell`: zsh-Setup auf SSH-Hosts, nur im VS-Code-Terminal (`ZDOTDIR` per Terminalprofil), schlanke zshrc in `remote/zsh/`
 
 ## Notizen für die Umsetzung
 

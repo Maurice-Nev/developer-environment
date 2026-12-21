@@ -71,6 +71,13 @@ Außerhalb von Git-Projekten und für globale Standardversionen bleibt es still.
 
   Jedes Profil gilt in seinem Ordner (Standard `~/src/<name>`), mit eigenem SSH-Key.
   Funktioniert mit GitHub und GitLab (auch selbst gehostet).
+- Eigene Shell auf Servern (im Host-Terminal): `dev remote-shell <host>…` bringt Prompt,
+  Farben, Aliase und Plugins auf einen SSH-Host. Alles liegt dort in einem Ordner
+  (`~/.local/share/devenv-shell-<benutzer>`), und nur das VS-Code-Terminal startet diese zsh
+  (Profil in den Maschinen-Einstellungen von VS Code auf dem Host). Login-Shell, `~/.zshrc`
+  und `~/.bashrc` bleiben unangetastet, ein normales `ssh` landet weiter in der bash.
+  Erneut aufrufen aktualisiert (History bleibt), `--remove` entfernt Ordner und Profil.
+  Fehlt zsh, wird es per `sudo apt-get` installiert (fragt vorher).
 
 ## Tests
 

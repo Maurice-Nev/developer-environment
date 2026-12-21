@@ -29,6 +29,8 @@ Commands:
   git-profile list       show git profiles (identity per projects folder)
   git-profile add [NAME] [--dir D] [--name N] [--email E] [--host H] [--ssh-key K] [--default]
   git-profile remove NAME
+  remote-shell [--remove] HOST...
+                         own zsh in VS Code terminals on SSH hosts (folder + VS Code profile there)
   help                   show this help
 
 Global options:
@@ -150,6 +152,11 @@ main() {
 		# shellcheck source=../lib/outdated.sh
 		source "$DEVENV_ROOT/lib/outdated.sh"
 		outdated_run
+		;;
+	remote-shell)
+		# shellcheck source=../lib/remoteshell.sh
+		source "$DEVENV_ROOT/lib/remoteshell.sh"
+		remoteshell_cmd "$@"
 		;;
 	enter) _load_boxes; box_require "${1:-dev}"; exec distrobox enter "${1:-dev}" ;;
 	*) die "unknown command '$cmd' (see dev help)" ;;

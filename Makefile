@@ -12,7 +12,7 @@ shellcheck:
 	$(ENGINE) run --rm -v "$(CURDIR):/mnt:ro" --security-opt label=disable -w /mnt $(SHELLCHECK_IMAGE) -x -P SCRIPTDIR $(SH_FILES)
 
 zsh-syntax:
-	@for f in home/dot_zshrc home/dot_p10k.zsh home/dot_config/zsh/*.zsh; do zsh -n "$$f" || exit 1; done; echo "zsh syntax ok"
+	@for f in home/dot_zshrc home/dot_p10k.zsh home/dot_config/zsh/*.zsh remote/zsh/zshrc remote/zsh/zshenv; do zsh -n "$$f" || exit 1; done; echo "zsh syntax ok"
 
 # Unit tests for dev and lib/ (bats, fake container engine, temp HOME).
 test-unit:

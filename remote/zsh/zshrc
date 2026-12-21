@@ -1,0 +1,81 @@
+# .zshrc of the devenv shell on SSH hosts - installed by `dev remote-shell`.
+# A slim variant of home/dot_zshrc: same prompt, colors, aliases and plugins,
+# but everything is read from $ZDOTDIR and nothing needs mise, distrobox or
+# the dev CLI. Keep the shared parts in sync with home/dot_zshrc.
+# Local additions on the server: $ZDOTDIR/zshrc.local (kept on updates).
+
+typeset -g _devenv_dir="$ZDOTDIR"
+
+# ---------------------------------------------------------------- banner
+# Same rule as on the workstation: not in VS Code terminals.
+if [[ -o interactive && -t 1 && -z $DEVENV_BANNER_SHOWN && $TERM_PROGRAM != vscode ]]; then
+  export DEVENV_BANNER_SHOWN=1
+  if [[ -r $_devenv_dir/zsh/banner.ans ]] && (( COLUMNS >= 44 )); then
+    print -r -- "$(<$_devenv_dir/zsh/banner.ans)"
+  fi
+fi
+
+# ---------------------------------------------------------------- instant prompt
+# p10k reads XDG_CACHE_HOME only while loading; switched just for that part so
+# programs started from this shell keep their usual cache dir.
+typeset -g _devenv_saved_xdg_cache="${XDG_CACHE_HOME-}"
+[[ -d $_devenv_dir/cache ]] || mkdir -p -- "$_devenv_dir/cache"
+export XDG_CACHE_HOME="$_devenv_dir/cache"
+if [[ -r "$XDG_CACHE_HOME/p10k-instant-prompt-${(%):-%n}.zsh" ]]; then
+  source "$XDG_CACHE_HOME/p10k-instant-prompt-${(%):-%n}.zsh"
+fi
+
+source "$_devenv_dir/plugins/powerlevel10k/powerlevel10k.zsh-theme"
+
+if [[ -n $_devenv_saved_xdg_cache ]]; then
+  export XDG_CACHE_HOME="$_devenv_saved_xdg_cache"
+else
+  unset XDG_CACHE_HOME
+fi
+unset _devenv_saved_xdg_cache
+
+# ---------------------------------------------------------------- options
+HISTFILE="$_devenv_dir/state/history"
+[[ -d ${HISTFILE:h} ]] || mkdir -p -- "${HISTFILE:h}"
+HISTSIZE=100000
+SAVEHIST=100000
+setopt extended_history hist_expire_dups_first hist_ignore_dups hist_ignore_space
+setopt hist_verify share_history
+setopt auto_cd auto_pushd pushd_ignore_dups pushd_silent
+setopt interactive_comments no_beep
+bindkey -e
+
+# ---------------------------------------------------------------- completion
+autoload -Uz compinit
+() {
+  setopt local_options extended_glob
+  if [[ -e $1 && -z $1(#qN.mh+24) ]]; then
+    compinit -C -d "$1"
+  else
+    compinit -d "$1"
+  fi
+} "$_devenv_dir/cache/zcompdump-$ZSH_VERSION"
+zstyle ':completion:*' menu select
+zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}'
+zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
+
+# ---------------------------------------------------------------- tools
+# Only if the server happens to have them.
+(( $+commands[fzf] )) && source <(fzf --zsh 2>/dev/null)
+(( $+commands[zoxide] )) && eval "$(zoxide init zsh)"
+
+# ---------------------------------------------------------------- own config
+for _devenv_rc in "$_devenv_dir"/zsh/{aliases,functions}.zsh "$_devenv_dir/zshrc.local"; do
+  [[ -r $_devenv_rc ]] && source "$_devenv_rc"
+done
+unset _devenv_rc
+
+# ---------------------------------------------------------------- plugins (last)
+source "$_devenv_dir/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh"
+ZSH_AUTOSUGGEST_STRATEGY=(history completion)
+source "$_devenv_dir/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
+
+# ---------------------------------------------------------------- prompt
+[[ -r $_devenv_dir/.p10k.zsh ]] && source "$_devenv_dir/.p10k.zsh"
+[[ -r $_devenv_dir/zsh/p10k-theme.zsh ]] && source "$_devenv_dir/zsh/p10k-theme.zsh"
+[[ -r $_devenv_dir/zsh/p10k-devenv.zsh ]] && source "$_devenv_dir/zsh/p10k-devenv.zsh"

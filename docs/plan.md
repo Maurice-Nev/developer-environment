@@ -135,6 +135,7 @@ developer-environment/
 | `dev update <box>` | build + recreate |
 | `dev enter <box>` | in die Box wechseln |
 | `dev doctor` | alles prüfen und konkrete Hinweise geben |
+| `dev remote-shell [--remove] <host>…` | eigene zsh im VS-Code-Terminal auf SSH-Hosts (eigener Ordner, VS-Code-Profil dort) |
 
 `bootstrap.sh` macht nur das Minimum, nämlich Host-Vertrag, Userland und `dev` in den PATH. Danach ruft es `dev setup` auf. Es gibt **einen** Codepfad.
 

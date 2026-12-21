@@ -1,0 +1,20 @@
+# .zshenv of the devenv shell on SSH hosts - installed by `dev remote-shell`.
+# Lives in its own ZDOTDIR (~/.local/share/devenv-shell-<owner>), which only
+# the VS Code terminal profile sets: the account's own shell setup (bash,
+# ~/.zshrc of others) stays untouched. Keep it fast and silent.
+
+export DEVENV_CONTEXT=remote
+export DEVENV_SHELL_DIR="$ZDOTDIR"
+
+# Ubuntu/Debian: /etc/zsh/zshrc would run compinit a second time.
+skip_global_compinit=1
+
+# gitstatusd (p10k) is shipped with the bundle: no download on the server.
+export GITSTATUS_CACHE_DIR="$ZDOTDIR/gitstatus"
+export GITSTATUS_AUTO_INSTALL=0
+
+typeset -U path PATH
+path=("$HOME/.local/bin" "$HOME/bin" $path)
+
+export EDITOR="${EDITOR:-vi}"
+[[ -r $ZDOTDIR/zshenv.local ]] && source "$ZDOTDIR/zshenv.local"

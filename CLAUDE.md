@@ -23,7 +23,7 @@ Neuer Linux-Rechner → `git clone` → `./bootstrap.sh`. Danach ist alles wie a
 
 ## Aufbau
 - `bootstrap.sh` → `bin/dev setup` (Stufen: host, userland, dotfiles, shell, terminal, git, usb, vscode)
-- `lib/` (common, dotfiles, gitprofiles, boxes, vscode, usb, doctor, terminal, outdated), `host/` (Adapter atomic/dnf/apt/pacman, userland.sh, versions.env)
+- `lib/` (common, dotfiles, gitprofiles, boxes, vscode, usb, doctor, terminal, outdated, remoteshell), `remote/` (Shell für SSH-Hosts), `host/` (Adapter atomic/dnf/apt/pacman, userland.sh, versions.env)
 - `home/` = chezmoi-Source (`.chezmoiroot`); Daten in `home/.chezmoidata/` (z. B. `vscode.yaml`: Settings und Extensions)
 - `images/<name>/Containerfile` und `images/<name>/extensions.txt`, `boxes/distrobox.ini`
 - `tests/unit/*.bats` (bats, Fake-Engine), `tests/hosts/run.sh`, `Makefile`
@@ -39,6 +39,7 @@ Fertig und auf diesem Rechner im Einsatz:
 - `dev prune` (alte Images), `dev outdated` (Pins prüfen), `ls` = eza mit `--tree`, Ptyxis-Palette per Stufe `terminal`
 - Umzug/Backup: `docs/migration.md`
 - Projekt-Helfer (`home/dot_config/zsh/project.zsh`): `p`, `pi`, `prep`, `cheat`, `.venv` automatisch beim `cd`; fehlende Runtimes nur in Git-Projekten und nur, wenn das Projekt selbst die Version verlangt: Hinweis einmal beim Betreten, Prompt-Segment `devenv_missing` (geprüft bei `cd` und nach prep/minstall/mise); mises eigene Warnung ist aus (`status.missing_tools = "never"`). Dazu Segment `virtualenv`
+- `dev remote-shell <host>`: Prompt/Aliase/Plugins auf SSH-Hosts, nur im VS-Code-Terminal. Ordner `~/.local/share/devenv-shell-<owner>` als `ZDOTDIR`, gesetzt von einem Terminalprofil in `~/.vscode-server/data/Machine/settings.json` des Hosts. Schlanke zshrc in `remote/zsh/` (gemeinsame Teile mit `home/dot_zshrc` synchron halten), Plugins und gitstatusd kommen von diesem Rechner. SSH-Hosts selbst sind Maschinendaten (`~/.ssh/config.d/`), nicht im Repo
 - VS Code schreibt seinen Git-Credential-Helper nach `/etc/gitconfig` der Box statt ins geteilte `~/.gitconfig` (`dev.containers.gitCredentialHelperConfigLocation: system`)
 
 Bekannte Probleme:
