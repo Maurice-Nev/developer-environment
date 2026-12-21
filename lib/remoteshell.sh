@@ -130,7 +130,8 @@ remoteshell_install() {
 	_rs_ssh "$host" python3 - add "$(printf '%q' "$home/.vscode-server/data/Machine/settings.json")" \
 		"$profile" "$(printf '%q' "$zdotdir")" <"$REMOTESHELL_SRC/vscode-machine-settings.py" ||
 		die "$host: updating VS Code machine settings failed"
-	log_ok "VS Code: default terminal on $host is '$profile' (new terminals; reconnect if it does not show)"
+	log_ok "VS Code: default terminal on $host is '$profile'"
+	log_info "in VS Code: close the terminals that are already open (trash icon), new ones (+) start your shell"
 }
 
 # remoteshell_remove HOST: remove folder and VS Code profile; zsh stays.
