@@ -87,3 +87,12 @@ setup() { common_setup; }
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"usage: dev prune"* ]]
 }
+
+@test "net --help shows the options (needs python3)" {
+	command -v python3 >/dev/null || skip "python3 not available"
+	run "$REPO/bin/dev" net --help
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"--scan"* ]]
+	run "$REPO/bin/dev" net --bogus
+	[ "$status" -eq 2 ]
+}

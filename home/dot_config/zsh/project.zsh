@@ -192,6 +192,7 @@ cheat() {
   print -P "  %F{red}gs%f status  %F{red}gl%f log  %F{red}gd%f diff  %F{red}gco%f checkout   identity comes from the folder"
   print -P "%BServers%b"
   print -P "  %F{red}sshz%f host    ssh into your own shell there (set up with dev remote-shell host);  %F{red}sshz list%f  all hosts"
+  print -P "  %F{red}nettree%f      network tree: VPN, servers, Proxmox VMs;  %F{red}nettree --scan%f  also unknown devices"
   print -P "  %F{red}sshz add%f / %F{red}edit%f [host] / %F{red}rm%f [host]   guided: new server, change, remove (also VS Code folder)"
   print -P "%BBoxes%b (host terminal)"
   print -P "  %F{red}dev enter%f [box]   %F{red}dev status%f   %F{red}dev doctor%f   %F{red}dev update%f <box>   %F{red}dev help%f"

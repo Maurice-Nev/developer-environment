@@ -40,6 +40,13 @@ sshz() {
     echo 'sshz: no devenv shell here (dev remote-shell <host>), using the default shell' >&2
     exec \"\${SHELL:-/bin/sh}\" -l"
 }
+# nettree [--scan] [--all] [--no-ssh]: this machine's network as a tree
+# (interfaces, VPN, SSH hosts, Proxmox VMs); dev net in the devenv repo.
+nettree() {
+  (( $+commands[dev] )) || { print -u2 "nettree: only on the workstation (needs dev)"; return 1 }
+  dev net "$@"
+}
+
 # _sshz_list: hosts from ~/.ssh/config and its config.d files, grouped by
 # file, with user@address as ssh resolves them (ssh -G, no connection).
 _sshz_list() {

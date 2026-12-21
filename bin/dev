@@ -29,6 +29,8 @@ Commands:
   git-profile list       show git profiles (identity per projects folder)
   git-profile add [NAME] [--dir D] [--name N] [--email E] [--host H] [--ssh-key K] [--default]
   git-profile remove NAME
+  net [--scan] [--all] [--no-ssh]
+                         network tree: interfaces, VPN, SSH hosts, Proxmox VMs (also: nettree)
   ssh-host add|edit|remove [NAME]
                          guided editing of SSH hosts in ~/.ssh/config.d (also: sshz add|edit|rm)
   remote-shell [--remove] HOST...
@@ -154,6 +156,10 @@ main() {
 		# shellcheck source=../lib/outdated.sh
 		source "$DEVENV_ROOT/lib/outdated.sh"
 		outdated_run
+		;;
+	net)
+		has python3 || die "dev net needs python3"
+		exec python3 "$DEVENV_ROOT/lib/nettree.py" "$@"
 		;;
 	ssh-host)
 		# shellcheck source=../lib/sshhosts.sh

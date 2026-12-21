@@ -88,6 +88,11 @@ Außerhalb von Git-Projekten und für globale Standardversionen bleibt es still.
   Dahinter steckt `dev ssh-host add|edit|remove`, auch mit Flags ohne Rückfragen
   (`--hostname`, `--user`, `--port`, `--key`, `--group`). Jede Gruppe ist eine Datei
   `~/.ssh/config.d/<gruppe>.conf`
+- Netzwerk-Baum: `nettree` (= `dev net`) zeigt diesen Rechner mit seinen aktiven Schnittstellen
+  (WLAN, LAN, VPN, wohin das Internet geht), darunter die SSH-Hosts nach Gruppe und dem Weg,
+  über den sie erreichbar sind, mit Ping, Key-Login und eigener Shell; bei Proxmox-Hosts alle
+  VMs und Container. `--scan` pingt zusätzlich die /24-Netze und listet unbekannte Geräte,
+  `--no-ssh` nur Ping, `--all` auch inaktive Schnittstellen. Ändert nichts
 - Server-Ordner in VS Code: Steht in einer Datei `~/.ssh/config.d/<name>.conf` die Zeile
   `# vscode-group: Server-Felix`, legt `dev setup --stage vscode` in Project Manager (Seitenleiste)
   eine Gruppe mit allen Hosts der Datei an; ein Klick öffnet den Host per SSH im Home-Ordner.
