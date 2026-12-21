@@ -1,0 +1,6 @@
+names: myip
+myip - how this machine reaches the internet
+
+  myip                   public IPv4/IPv6 (from api.ipify.org) with its DNS name,
+                         the interface traffic leaves through (VPN or not), the DNS
+                         servers per interface and whether a Pi-hole answers

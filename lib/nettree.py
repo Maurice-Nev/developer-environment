@@ -6,7 +6,9 @@ This machine -> active interfaces (LAN, Wi-Fi, VPN) -> the SSH hosts from
 through -> on Proxmox hosts their VMs and containers. Each host: ping,
 key login, devenv shell. Read-only; nothing is changed anywhere.
 
-usage: nettree.py [--scan [NET,...]] [--all] [--no-ssh]
+usage: nettree.py [--scan [NET,...]] [--services] [--watch [SEC]]
+                  [--mermaid] [--all] [--no-ssh]
+       nettree.py name [IP LABEL | --rm IP]
   --scan    also look for devices that are not in the SSH config: ping
             every address of the networks this machine is in and of the
             /24 networks of your hosts (larger networks: the /24 around
@@ -14,17 +16,26 @@ usage: nettree.py [--scan [NET,...]] [--all] [--no-ssh]
             do not answer ping
   --scan NET[,NET]  only these networks, e.g. 192.168.68.0/22
                     (at most 4096 addresses each)
+  --services  below each host the TCP ports it listens on (ss) and, where
+            you may use docker, its containers with published ports
+  --watch [SEC]  redraw every SEC seconds (default 10), mark hosts that
+            went down or came back; Ctrl+C ends
+  --mermaid print the tree as a Mermaid flowchart (for GitLab, Nextcloud,
+            Markdown), with --scan including the other devices
   --devices only the scan, as tab-separated lines for scripts
-            (ip, ping ms, ssh port open|closed, DNS name, network);
+            (ip, ping ms, ssh port open|closed, name, network);
             used by `sshz add --scan`
   --all     also show interfaces that are down (docker0, virbr0, ...)
-  --no-ssh  only ping (no SSH logins, no Proxmox details)
+  --no-ssh  only ping (no SSH logins, no Proxmox details, no services)
+  name      list your names for devices; name IP LABEL sets one (shown in
+            the scan instead of the DNS name), name --rm IP removes it
 """
 import ipaddress
 import json
 import os
 import re
 import shutil
+import time
 import socket
 import subprocess
 import sys
@@ -295,7 +306,9 @@ def devices(scan_nets):
     rows = [(net, row) for net, found in scan(scan_nets, known) for row in found]
     with ThreadPoolExecutor(64) as pool:
         ports = list(pool.map(ssh_port_open, [r[0] for _, r in rows]))
+    labels = load_names()
     for (net, (ip, t, name)), port in zip(rows, ports):
+        name = labels.get(ip, name)
         ms = "" if t is None else f"{t:.0f}"
         print("\t".join([ip, ms, "open" if port else "closed", name, str(net)]))
     return 0
@@ -331,6 +344,10 @@ def host_cells(label, alias, h, probe, use_ssh):
     """Row for a host from the SSH config:
     label | status | user@address | ssh | shell | system."""
     name = c(BOLD, label)
+    st = status(h["ping"])
+    if h.get("change"):
+        up, when = h["change"]
+        st += c(GREEN if up else RED, f" {'↑ back' if up else '↓ down'} {when}")
     if alias != label:
         name += c(DIM, f" (sshz {alias})")
     ssh = shell = system = ""
@@ -341,7 +358,7 @@ def host_cells(label, alias, h, probe, use_ssh):
             ssh = c(GREEN, "ssh ✓")
             shell = c(RED, "zsh") if probe["shell"] else ""
             system = c(DIM, f"Proxmox {probe['pve']}" if probe["pve"] else probe["os"])
-    return [name, status(h["ping"]), target_of(h), ssh, shell, system]
+    return [name, st, target_of(h), ssh, shell, system]
 
 
 def guest_cells(g):
@@ -404,38 +421,159 @@ def tree(lines):
     return "\n".join(out)
 
 
-def main(argv):
-    args, opts, scan_nets = argv[1:], set(), None
-    i = 0
-    while i < len(args):
-        a = args[i]
-        if a == "--scan" and i + 1 < len(args) and not args[i + 1].startswith("-"):
-            try:
-                scan_nets = [ipaddress.ip_network(n.strip(), strict=False) for n in args[i + 1].split(",") if n.strip()]
-            except ValueError as e:
-                print(f"nettree: {e}", file=sys.stderr)
-                return 2
-            too_big = [n for n in scan_nets if n.num_addresses > MAX_SCAN]
-            if too_big:
-                print(f"nettree: {too_big[0]} is too large to ping (max {MAX_SCAN} addresses)", file=sys.stderr)
-                return 2
-            i += 1
-        opts.add(a)
-        i += 1
-    unknown = opts - {"--scan", "--all", "--no-ssh", "--devices", "-h", "--help"}
-    if unknown or {"-h", "--help"} & opts:
-        print(__doc__.strip())
-        return 0 if not unknown else 2
+# ---------------------------------------------------------------- device names
+
+NAMES_FILE = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")),
+                          "devenv", "net-names.tsv")
+
+
+def load_names():
+    names = {}
+    try:
+        with open(NAMES_FILE, encoding="utf-8") as fh:
+            for line in fh:
+                ip, _, label = line.rstrip("\n").partition("\t")
+                if ip and label and not ip.startswith("#"):
+                    names[ip] = label
+    except OSError:
+        pass
+    return names
+
+
+def save_names(names):
+    os.makedirs(os.path.dirname(NAMES_FILE), exist_ok=True)
+    tmp = NAMES_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write("# nettree name IP LABEL - names for devices found by nettree --scan\n")
+        for ip in sorted(names, key=lambda a: ipaddress.ip_address(a)):
+            fh.write(f"{ip}\t{names[ip]}\n")
+    os.replace(tmp, NAMES_FILE)
+
+
+def cmd_name(args):
+    names = load_names()
+    if not args:
+        if not names:
+            print(c(DIM, "no names yet: nettree name IP LABEL"))
+        for ip, label in sorted(names.items(), key=lambda kv: ipaddress.ip_address(kv[0])):
+            print(f"{ip:<15}  {label}")
+        return 0
+    if args[0] == "--rm" and len(args) == 2:
+        if names.pop(args[1], None) is None:
+            print(f"nettree: no name for {args[1]}", file=sys.stderr)
+            return 1
+        save_names(names)
+        print(f"removed {args[1]}")
+        return 0
+    if len(args) >= 2:
+        try:
+            ip = str(ipaddress.ip_address(args[0]))
+        except ValueError:
+            print(f"nettree: '{args[0]}' is not an IP address", file=sys.stderr)
+            return 2
+        label = " ".join(args[1:]).replace("\t", " ").strip()
+        names[ip] = label
+        save_names(names)
+        print(f"{ip} = {label}")
+        return 0
+    print("usage: nettree name [IP LABEL | --rm IP]", file=sys.stderr)
+    return 2
+
+
+# ---------------------------------------------------------------- services
+
+SERVICES = r"""
+if [ "$(id -u)" -eq 0 ]; then ss -Htlnp 2>/dev/null; else ss -Htln 2>/dev/null; fi | sed 's/^/ss /'
+docker ps --format '{{.Names}}|{{.Ports}}' 2>/dev/null | sed 's/^/ct /'
+"""
+# Only unambiguous names; the system's services list has many misleading
+# ones for high ports. Ports published by a container get its name instead.
+KNOWN_PORTS = {21: "ftp", 22: "ssh", 25: "smtp", 53: "dns", 80: "http", 111: "rpcbind", 139: "smb",
+               443: "https", 445: "smb", 2049: "nfs", 2283: "immich", 3306: "mysql", 5432: "postgres",
+               6379: "redis", 8006: "proxmox", 8007: "pbs", 8096: "jellyfin", 3128: "spice"}
+
+
+def port_name(port):
+    return KNOWN_PORTS.get(port, "")
+
+
+def parse_services(out):
+    """ss / docker ps lines -> {"ports": {port: {"local": bool, "procs": set}}, "containers": [...]}."""
+    ports, containers = {}, []
+    for line in out.splitlines():
+        kind, _, rest = line.partition(" ")
+        if kind == "ss":
+            f = rest.split()
+            if len(f) < 4:
+                continue
+            addr, _, port = f[3].rpartition(":")
+            if not port.isdigit():
+                continue
+            local = addr.startswith("127.") or addr in ("[::1]", "::1") or "%lo" in addr
+            e = ports.setdefault(int(port), {"local": True, "procs": set()})
+            e["local"] = e["local"] and local
+            for m in re.finditer(r'\("([^"]+)"', " ".join(f[5:])):
+                e["procs"].add(m.group(1))
+        elif kind == "ct":
+            name, _, spec = rest.partition("|")
+            published = []
+            for part in spec.split(","):
+                part = part.strip()
+                if "->" not in part:
+                    continue
+                host, _, inner = part.partition("->")
+                hport = host.rpartition(":")[2]
+                proto = inner.partition("/")[2]
+                label = hport + ("/udp" if proto == "udp" else "")
+                if label not in published:
+                    published.append(label)
+            containers.append({"name": name, "ports": published})
+    return {"ports": ports, "containers": containers}
+
+
+def services_probe(host):
+    code, out = run(["ssh", "-n", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", host, SERVICES], timeout=20)
+    if code != 0 and not out:
+        return None
+    return parse_services(out)
+
+
+def services_rows(svc):
+    """Child rows for --services (plain text, so they do not widen the
+    host table's columns)."""
+    rows = []
+    public = sorted(p for p, e in svc["ports"].items() if not e["local"])
+    local = [p for p, e in svc["ports"].items() if e["local"]]
+    by_container = {}
+    for ct in svc["containers"]:
+        for label in ct["ports"]:
+            if label.isdigit():
+                by_container.setdefault(int(label), ct["name"])
+    items = []
+    for p in public:
+        e = svc["ports"][p]
+        name = by_container.get(p) or port_name(p)
+        procs = ",".join(sorted(e["procs"]))
+        items.append(c(BOLD, str(p)) + (c(DIM, f" {name}") if name else "") + (c(DIM, f" ({procs})") if procs else ""))
+    text = c(DIM, "ports  ") + (c(DIM, " · ").join(items) if items else c(DIM, "none open"))
+    if local:
+        text += c(DIM, f"   + {len(local)} local only")
+    rows.append(text)
+    width = max((len(ct["name"]) for ct in svc["containers"]), default=0)
+    for ct in svc["containers"]:
+        rows.append(c(DIM, "container ") + f"{ct['name']:<{width}}  "
+                    + (", ".join(ct["ports"]) or c(DIM, "no published ports")))
+    return rows
+
+
+# ---------------------------------------------------------------- collect + render
+
+def collect(opts, scan_nets):
     use_ssh = "--no-ssh" not in opts
-
-    if "--devices" in opts:
-        return devices(scan_nets)
-
-    ifaces = interfaces("--all" in opts)
-    conns = nm_connections()
-    inet_dev, inet_gw = route_get("1.1.1.1")
-
+    ctx = {"opts": opts, "use_ssh": use_ssh, "ifaces": interfaces("--all" in opts), "conns": nm_connections()}
+    ctx["inet_dev"], ctx["inet_gw"] = route_get("1.1.1.1")
     groups = ssh_hosts()
+    ctx["groups"] = groups
     with ThreadPoolExecutor(32) as pool:
         resolved = dict(zip([h for _, h in groups], pool.map(ssh_resolve, [h for _, h in groups])))
         for h in resolved.values():
@@ -443,12 +581,14 @@ def main(argv):
         pings = list(pool.map(ping, [resolved[h]["ip"] for _, h in groups]))
         for (_, h), t in zip(groups, pings):
             resolved[h]["ping"] = t
-        probes = {}
+        probes, services = {}, {}
         if use_ssh:
             alive = [h for _, h in groups if resolved[h]["ping"] is not None]
             probes = dict(zip(alive, pool.map(ssh_probe, alive)))
-
-    # guests of a Proxmox host that are also SSH hosts: drawn below it
+            if "--services" in opts:
+                ok = [h for h in alive if probes.get(h)]
+                services = dict(zip(ok, pool.map(services_probe, ok)))
+    ctx.update(resolved=resolved, probes=probes, services=services)
     ip_to_alias = {resolved[h]["ip"]: h for _, h in groups if resolved[h]["ip"]}
     nested = set()
     for h, p in probes.items():
@@ -458,74 +598,228 @@ def main(argv):
                 if alias and alias != h:
                     g["alias"] = alias
                     nested.add(alias)
+    ctx["nested"] = nested
+    ctx["scan"] = None
+    if "--scan" in opts:
+        notes = []
+        nets = scan_nets
+        if nets is None:
+            nets, notes = scan_defaults(ctx["ifaces"], [r["ip"] for r in resolved.values() if r["ip"]])
+        known = {r["ip"] for r in resolved.values() if r["ip"]}
+        known |= {ipaddress.ip_interface(a).ip.compressed for i in ctx["ifaces"] for a in i["addrs"]}
+        for p in probes.values():
+            for g in (p or {}).get("guests", []):
+                if g["ip"]:
+                    known.add(g["ip"])
+        ctx["scan"] = {"notes": notes, "result": scan(nets, known)}
+    return ctx
 
-    lines = [(0, c(BOLD, socket.gethostname()) + c(DIM, "  (this machine)"))]
-    for i in ifaces:
-        label = kind_label(i["name"], conns.get(i["name"]))
+
+def node(item, mm, cls=None, children=None):
+    return {"item": item, "mm": mm, "cls": cls, "children": children or []}
+
+
+def host_node(label, alias, ctx):
+    h, p = ctx["resolved"][alias], ctx["probes"].get(alias)
+    cells = host_cells(label, alias, h, p, ctx["use_ssh"])
+    mm = f"{label}<br/>{target_of(h)}" + (f"<br/>{p['pve'] and 'Proxmox ' + p['pve'] or p['os']}" if p else "")
+    n = node(cells, mm, "ok" if h["ping"] is not None else "off")
+    svc = ctx["services"].get(alias)
+    if svc:
+        for row in services_rows(svc):
+            n["children"].append(node(row, None))
+    return n
+
+
+def build(ctx):
+    """The tree as nested nodes (shared by the terminal and Mermaid output)."""
+    resolved, probes, groups = ctx["resolved"], ctx["probes"], ctx["groups"]
+    root = node(c(BOLD, socket.gethostname()) + c(DIM, "  (this machine)"), socket.gethostname(), "me")
+    for i in ctx["ifaces"]:
+        conn = ctx["conns"].get(i["name"])
+        label = kind_label(i["name"], conn)
         extra = []
-        if i["name"] == inet_dev:
-            extra.append(c(YELLOW, "internet goes here") + (c(DIM, f" via {inet_gw}") if inet_gw else ""))
+        if i["name"] == ctx["inet_dev"]:
+            extra.append(c(YELLOW, "internet goes here") + (c(DIM, f" via {ctx['inet_gw']}") if ctx["inet_gw"] else ""))
         gw = gateway(i["name"])
-        if gw and i["name"] != inet_dev:
+        if gw and i["name"] != ctx["inet_dev"]:
             extra.append(c(DIM, f"gateway {gw}"))
         if not i["up"]:
             extra.append(c(DIM, "down"))
-        lines.append((1, f"{c(RED, i['name'])}  {label}  {', '.join(i['addrs'])}  " + "  ".join(extra)))
+        text = f"{c(RED, i['name'])}  {label}  {', '.join(i['addrs'])}  " + "  ".join(extra)
+        mm = f"{i['name']}<br/>{ANSI.sub('', label)}<br/>{', '.join(i['addrs'])}"
+        if i["name"] == ctx["inet_dev"]:
+            mm += "<br/>internet"
+        inode = node(text, mm, "if")
+        root["children"].append(inode)
         by_group = {}
         for group, h in groups:
-            if h in nested or resolved[h]["dev"] != i["name"]:
+            if h in ctx["nested"] or resolved[h]["dev"] != i["name"]:
                 continue
             by_group.setdefault(group, []).append(h)
         for group, hs in by_group.items():
             total = sum(1 for g, _ in groups if g == group)
-            lines.append((2, c(BOLD, group) + c(DIM, f"  SSH group: ~/.ssh/config.d/{GROUP_FILES.get(group, '?')}, {total} hosts")))
+            gnode = node(c(BOLD, group) + c(DIM, f"  SSH group: ~/.ssh/config.d/{GROUP_FILES.get(group, '?')}, {total} hosts"),
+                         f"{group}<br/>SSH group", "group")
+            inode["children"].append(gnode)
             for h in hs:
+                hn = host_node(h, h, ctx)
+                gnode["children"].append(hn)
                 p = probes.get(h)
-                lines.append((3, host_cells(h, h, resolved[h], p, use_ssh)))
                 if p and p["pve"]:
                     for g in p["guests"]:
                         tag = "%s %4d" % ("CT" if g["kind"] == "ct" else "VM", g["id"])
                         a = g.get("alias")
                         if a:
-                            cells = host_cells(g["name"], a, resolved[a], probes.get(a), use_ssh)
-                            cells[0] = c(DIM, tag) + "  " + cells[0]
+                            gn = host_node(g["name"], a, ctx)
+                            gn["item"][0] = c(DIM, tag) + "  " + gn["item"][0]
+                            gn["mm"] = f"{tag.split()[0]} {g['id']}<br/>" + gn["mm"]
                         else:
-                            cells = guest_cells(g)
-                        lines.append((4, cells))
-    unrouted = [h for _, h in groups if h not in nested and resolved[h]["dev"] not in {i["name"] for i in ifaces}]
+                            gn = node(guest_cells(g), f"{tag.split()[0]} {g['id']}<br/>{g['name']}"
+                                      + (f"<br/>{g['ip']}" if g["ip"] else ""),
+                                      "ok" if g["state"] == "running" else "off")
+                        hn["children"].append(gn)
+    active = {i["name"] for i in ctx["ifaces"]}
+    unrouted = [h for _, h in groups if h not in ctx["nested"] and resolved[h]["dev"] not in active]
     if unrouted:
-        lines.append((1, c(DIM, "not reachable through an active interface")))
+        un = node(c(DIM, "not reachable through an active interface"), "not reachable", "off")
+        root["children"].append(un)
         for h in unrouted:
-            lines.append((2, host_cells(h, h, resolved[h], probes.get(h), use_ssh)))
-
-    print(tree(lines))
-    if groups:
-        print(c(DIM, "\nbold: in your SSH config (sshz NAME)   dim: only seen on Proxmox"
-                     + (" or in the scan" if "--scan" in opts else "")
-                     + "   ssh ✓ key login works   zsh your shell is there"))
-
-    if "--scan" in opts:
-        notes = []
-        if scan_nets is None:
-            scan_nets, notes = scan_defaults(ifaces, [r["ip"] for r in resolved.values() if r["ip"]])
-        known = {r["ip"] for r in resolved.values() if r["ip"]}
-        known |= {ipaddress.ip_interface(a).ip.compressed for i in ifaces for a in i["addrs"]}
-        for p in probes.values():
-            for g in (p or {}).get("guests", []):
-                if g["ip"]:
-                    known.add(g["ip"])
-        print()
-        print(c(BOLD, "Other devices") + c(DIM, "  (not in your SSH config, not a known VM)"))
-        for note in notes:
-            print(c(DIM, f"  note: {note}"))
-        lines = []
-        for net, rows in scan(scan_nets, known):
+            un["children"].append(host_node(h, h, ctx))
+    if ctx["scan"]:
+        names = load_names()
+        other = node(c(BOLD, "other devices") + c(DIM, "  (not in your SSH config, not a known VM)"),
+                     "other devices", "group")
+        for net, rows in ctx["scan"]["result"]:
             dev, _ = route_get(str(net.network_address + 1))
-            lines.append((1, c(BOLD, str(net)) + c(DIM, f"  via {dev}  {len(rows)} found")))
+            nn = node(c(BOLD, str(net)) + c(DIM, f"  via {dev}  {len(rows)} found"), f"{net}", "group")
             for a, t, name in rows:
                 mark = status(t) if t is not None else c(YELLOW, "◐ no ping (ARP)")
-                lines.append((2, [a, mark, c(DIM, name)]))
-        print("\n".join(tree([(0, "")] + lines).splitlines()[1:]))
+                label = c(BOLD, names[a]) + c(DIM, f"  {name}" if name else "") if a in names else c(DIM, name)
+                shown = names.get(a) or name
+                nn["children"].append(node([a, mark, label], a + (f"<br/>{shown}" if shown else ""), "dev"))
+            other["children"].append(nn)
+        ctx["other"] = other
+    return root
+
+
+def flatten(n, depth=0, out=None):
+    out = [] if out is None else out
+    out.append((depth, n["item"]))
+    for ch in n["children"]:
+        flatten(ch, depth + 1, out)
+    return out
+
+
+def render_tree(ctx):
+    root = build(ctx)
+    text = tree(flatten(root))
+    if ctx["groups"]:
+        text += c(DIM, "\n\nbold: in your SSH config (sshz NAME)   dim: only seen on Proxmox"
+                  + (" or in the scan" if ctx["scan"] else "")
+                  + "   ssh ✓ key login works   zsh your shell is there")
+    if ctx["scan"]:
+        text += "\n\n" + c(BOLD, "Other devices") + c(DIM, "  (not in your SSH config, not a known VM)")
+        for note in ctx["scan"]["notes"]:
+            text += "\n" + c(DIM, f"  note: {note}")
+        lines = flatten(ctx["other"])[1:]
+        text += "\n" + "\n".join(tree([(0, "")] + lines).splitlines()[1:])
+    return text
+
+
+def render_mermaid(ctx):
+    root = build(ctx)
+    out = ["flowchart LR"]
+    counter = [0]
+
+    def walk(n, parent):
+        if n["mm"] is None:
+            return
+        counter[0] += 1
+        nid = f"n{counter[0]}"
+        label = n["mm"].replace('"', "'")
+        out.append(f'  {nid}["{label}"]')
+        if n["cls"]:
+            out.append(f"  class {nid} {n['cls']}")
+        if parent:
+            out.append(f"  {parent} --> {nid}")
+        for ch in n["children"]:
+            walk(ch, nid)
+
+    walk(root, None)
+    if ctx.get("other"):
+        walk(ctx["other"], "n1")
+    out += ["  classDef me fill:#e02424,color:#fff,stroke:#e02424",
+            "  classDef if fill:#2b2d31,color:#fff,stroke:#e02424",
+            "  classDef group fill:#1b1c1e,color:#fff,stroke:#888",
+            "  classDef ok fill:#1f2a1a,color:#fff,stroke:#8fa37a",
+            "  classDef off fill:#222,color:#888,stroke:#555,stroke-dasharray:3 3",
+            "  classDef dev fill:#222,color:#ddd,stroke:#d39b3a"]
+    return "\n".join(out)
+
+
+def watch(opts, scan_nets, interval):
+    prev, changes = {}, {}
+    try:
+        while True:
+            ctx = collect(opts, scan_nets)
+            for alias, h in ctx["resolved"].items():
+                up = h["ping"] is not None
+                if alias in prev and prev[alias] != up:
+                    changes[alias] = (up, time.strftime("%H:%M:%S"))
+                prev[alias] = up
+                if alias in changes:
+                    h["change"] = changes[alias]
+            frame = render_tree(ctx)
+            sys.stdout.write("\033[H\033[2J" + frame + "\n\n"
+                             + c(DIM, f"{time.strftime('%H:%M:%S')}  every {interval} s, Ctrl+C ends") + "\n")
+            sys.stdout.flush()
+            time.sleep(interval)
+    except KeyboardInterrupt:
+        print()
+        return 0
+
+
+def main(argv):
+    args = argv[1:]
+    if args and args[0] == "name":
+        return cmd_name(args[1:])
+    opts, scan_nets, interval = set(), None, 10
+    i = 0
+    while i < len(args):
+        a = args[i]
+        nxt = args[i + 1] if i + 1 < len(args) else None
+        if a == "--scan" and nxt and not nxt.startswith("-"):
+            try:
+                scan_nets = [ipaddress.ip_network(n.strip(), strict=False) for n in nxt.split(",") if n.strip()]
+            except ValueError as e:
+                print(f"nettree: {e}", file=sys.stderr)
+                return 2
+            too_big = [n for n in scan_nets if n.num_addresses > MAX_SCAN]
+            if too_big:
+                print(f"nettree: {too_big[0]} is too large to ping (max {MAX_SCAN} addresses)", file=sys.stderr)
+                return 2
+            i += 1
+        elif a == "--watch" and nxt and nxt.isdigit():
+            interval = max(2, int(nxt))
+            i += 1
+        opts.add(a)
+        i += 1
+    unknown = opts - {"--scan", "--all", "--no-ssh", "--devices", "--services", "--watch", "--mermaid", "-h", "--help"}
+    if unknown or {"-h", "--help"} & opts:
+        print(__doc__.strip())
+        return 0 if not unknown else 2
+    if "--devices" in opts:
+        return devices(scan_nets)
+    if "--watch" in opts:
+        return watch(opts, scan_nets, interval)
+    ctx = collect(opts, scan_nets)
+    if "--mermaid" in opts:
+        global COLOR
+        COLOR = False
+        print(render_mermaid(ctx))
+    else:
+        print(render_tree(ctx))
     return 0
 
 

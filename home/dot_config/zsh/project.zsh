@@ -197,6 +197,11 @@ cheat() {
   print -P "  %F{red}sshz add%f / %F{red}edit%f [host] / %F{red}rm%f [host]   guided: new server, change, remove (also VS Code folder)"
   print -P "  %F{red}sshz add --scan%f [net]   pick the new server from a network scan"
   print -P "  %F{red}sshz export%f [path] / %F{red}import%f file   encrypted backup of keys and server list"
+  print -P "%BHomelab%b"
+  print -P "  %F{red}labstatus%f [group|host]   uptime, load, RAM, disks, updates, reboot of all servers"
+  print -P "  %F{red}sshz run%f target 'cmd'    run a command on several servers at once (asks first)"
+  print -P "  %F{red}fwd%f host [port]   reach a server's port on localhost (browser);  %F{red}certs%f  TLS expiry;  %F{red}myip%f  public IP, DNS"
+  print -P "  %F{red}nettree --services%f  ports + containers;  %F{red}--watch%f live;  %F{red}--mermaid%f network diagram;  %F{red}nettree name%f ip label"
   print -P "%BBoxes%b (host terminal)"
   print -P "  %F{red}dev enter%f [box]   %F{red}dev status%f   %F{red}dev doctor%f   %F{red}dev update%f <box>   %F{red}dev help%f"
   (( $+functions[_devenv_help_footer] )) && _devenv_help_footer

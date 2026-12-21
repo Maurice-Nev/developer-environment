@@ -76,3 +76,6 @@ Für die echte Abnahme (1.14) auf Bazzite noch offen:
 - [x] `dev outdated`: Pins mit Upstream vergleichen (Tools, Plugins, Basis-Image-Digest, Hinweis auf neue Fedora-Version)
 - [x] eza als `ls` (`ls --tree`, `lt`), gepinnt in `host/versions.env`
 - [x] Eigener VS-Code-Server pro Box (Volume), Extensions pro Box in `images/<box>/extensions.txt`, Attach-Configs automatisch für jede Box
+
+## Ideen
+- [ ] `nettree` für SPS/Industrie-Netze (Studium): PROFINET-Geräte per DCP-Identify finden (Layer 2, Ethertype 0x8892, braucht Raw-Socket/`CAP_NET_RAW`), dazu bekannte OT-Ports nur per TCP-Connect prüfen (S7 102, Modbus 502, EtherNet/IP 44818, OPC UA 4840). Nur als ausdrückliche Option, nur in eigenen/Lab-Netzen mit Erlaubnis; nichts schreiben, keine Protokoll-Befehle an Steuerungen. Erst testen, wenn ein Lab-Netz verfügbar ist.

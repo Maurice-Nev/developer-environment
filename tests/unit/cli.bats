@@ -131,3 +131,31 @@ print(n.tree([(0, "root"), (1, ["pve", "a@1.1.1.1", "ok"]), (2, ["VM 101  longer
 	a="${lines[1]%%a@*}"; b="${lines[2]%%b@*}"
 	[ "${#a}" -eq "${#b}" ]
 }
+
+@test "lab parses status and services output (needs python3)" {
+	command -v python3 >/dev/null || skip "python3 not available"
+	run python3 - "$REPO/lib" <<'PY'
+import sys; sys.path.insert(0, sys.argv[1])
+import lab, nettree as n
+st = lab.parse_status("up=90061\nload=0.5\ncpus=4\nmem=1000 250\ndisk=97 10 /mnt/media\ndisk=41 99 /\nupdates=6 5 0\nreboot=yes\n")
+assert st["up"] == 90061 and st["cpus"] == 4 and st["reboot"] and st["updates"] == (6, 5, 0)
+assert sorted(st["disks"], reverse=True)[0] == (97, 10, "/mnt/media")
+svc = n.parse_services('ss LISTEN 0 4096 0.0.0.0:22 0.0.0.0:* users:(("sshd",pid=1,fd=3))\n'
+                       'ss LISTEN 0 4096 127.0.0.1:631 0.0.0.0:*\n'
+                       'ct web|0.0.0.0:8080->3000/tcp, [::]:8080->3000/tcp, 10022/tcp\n')
+assert svc["ports"][22] == {"local": False, "procs": {"sshd"}} and svc["ports"][631]["local"]
+assert svc["containers"] == [{"name": "web", "ports": ["8080"]}]
+print("ok")
+PY
+	[ "$status" -eq 0 ]
+	[ "$output" = ok ]
+}
+
+@test "lab --help and unknown commands (needs python3)" {
+	command -v python3 >/dev/null || skip "python3 not available"
+	run "$REPO/bin/dev" lab --help
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"status"*"run"*"certs"*"fwd"*"myip"* ]]
+	run "$REPO/bin/dev" lab bogus
+	[ "$status" -eq 2 ]
+}

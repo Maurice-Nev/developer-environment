@@ -95,6 +95,14 @@ Außerhalb von Git-Projekten und für globale Standardversionen bleibt es still.
   fremde Optionen bleiben) und `sshz rm [host]` (auf Wunsch auch Host-Key und Server-Shell).
   `sshz add --scan [NETZ]` sucht vorher unbekannte Geräte (wie `nettree --scan`, dazu ob Port 22
   offen ist), lässt eins auswählen und übernimmt IP und einen Namen aus dem DNS-Namen.
+- Homelab: `labstatus [gruppe|host]` (Uptime, Last, RAM, vollste Platte, offene Updates,
+  Neustart nötig; nur lesend), `sshz run ZIEL 'befehl'` (parallel auf Gruppe/Hosts, fragt vorher),
+  `fwd HOST [PORT]` (Port per SSH-Tunnel auf localhost, öffnet den Browser; ohne Port Auswahl
+  aus den Ports des Servers), `certs` (TLS-Ablauf der Hosts und eigener Domains, `certs add`),
+  `myip` (öffentliche IP, Weg raus, DNS). Dahinter `dev lab …` (`lib/lab.py`). `nettree` kann
+  außerdem `--services` (Ports und Container pro Host), `--watch` (live), `--mermaid`
+  (Netzplan als Diagramm-Code) und `nettree name IP NAME` (eigene Gerätenamen,
+  `~/.config/devenv/net-names.tsv`)
 - SSH sichern: `sshz export [PFAD]` (= `dev ssh-backup`) verschlüsselt `~/.ssh/config.d/`, alle
   `~/.ssh/id_*` und `known_hosts` mit einem Passwort (gpg, AES256, zweimal abgefragt) in eine
   Datei; PFAD ist eine Datei oder ein Ordner wie ein USB-Stick (`ssh-backup-DATUM.tar.gpg`), nie

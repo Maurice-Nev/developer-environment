@@ -29,8 +29,13 @@ Commands:
   git-profile list       show git profiles (identity per projects folder)
   git-profile add [NAME] [--dir D] [--name N] [--email E] [--host H] [--ssh-key K] [--default]
   git-profile remove NAME
-  net [--scan [NET,...]] [--all] [--no-ssh]
+  net [--scan [NET,...]] [--services] [--watch [SEC]] [--mermaid] [--all] [--no-ssh] | net name ...
                          network tree: interfaces, VPN, SSH hosts, Proxmox VMs (also: nettree)
+  lab status [TARGET]    homelab: uptime, load, RAM, disks, updates, reboot (also: labstatus)
+  lab run [-y] TARGET CMD  run CMD on hosts/groups in parallel, asks first (also: sshz run)
+  lab certs [add|rm|list]  TLS certificates of your hosts and domains (also: certs)
+  lab fwd HOST [PORT]    port forward over SSH + browser (also: fwd)
+  lab myip               public IP, way out, DNS servers (also: myip)
   ssh-host add [--scan [NET]]|edit|remove [NAME]
                          guided editing of SSH hosts in ~/.ssh/config.d (also: sshz add|edit|rm)
   ssh-backup [PATH]      SSH keys, host list, known_hosts -> passphrase-encrypted file
@@ -163,6 +168,10 @@ main() {
 	net)
 		has python3 || die "dev net needs python3"
 		exec python3 "$DEVENV_ROOT/lib/nettree.py" "$@"
+		;;
+	lab)
+		has python3 || die "dev lab needs python3"
+		exec python3 "$DEVENV_ROOT/lib/lab.py" "$@"
 		;;
 	ssh-backup | ssh-restore)
 		# shellcheck source=../lib/sshbackup.sh

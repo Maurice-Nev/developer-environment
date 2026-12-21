@@ -8,6 +8,9 @@ CONNECT
   ssh HOST               plain ssh stays the server's own shell
   sshz list              all hosts, grouped by file in ~/.ssh/config.d
 
+SEVERAL AT ONCE
+  sshz run TARGET 'CMD'  run CMD on a group/hosts in parallel (asks first), see cheat lab
+
 MANAGE HOSTS (guided)
   sshz add [NAME]        new host: name, address, user, port, group, key; then offers
                          ssh-copy-id, a login test, dev remote-shell and updates the

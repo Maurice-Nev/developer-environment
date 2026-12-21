@@ -11,6 +11,15 @@ USAGE
                          (big ones: the /24 around your address), plus the ARP table
   nettree --scan NET[,NET]   exactly these networks, e.g. 192.168.68.0/22
                          (at most 4096 addresses each)
+  nettree --services     below each host the TCP ports it listens on (with program
+                         names where visible) and docker containers with their ports
+  nettree --watch [SEC]  redraw every SEC seconds (default 10); hosts that went down
+                         or came back are marked with the time. Ctrl+C ends
+  nettree --mermaid      the tree as a Mermaid flowchart: paste it into GitLab,
+                         Nextcloud or any Markdown with Mermaid = a network diagram
+  nettree name IP LABEL  your name for a device, shown in scans (and as the
+                         suggestion in sshz add --scan); nettree name lists them,
+                         nettree name --rm IP removes one
   nettree --no-ssh       ping only: faster, no logins
   nettree --all          also interfaces that are down (docker0, virbr0, ...)
 
@@ -27,4 +36,4 @@ NOTES
   In networks that are not yours, ask before scanning.
 
 SEE ALSO
-  sshz (sshz add --scan picks a device from the same scan)
+  sshz (sshz add --scan picks a device from the same scan), lab (labstatus, fwd)

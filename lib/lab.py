@@ -1,0 +1,529 @@
+#!/usr/bin/env python3
+"""dev lab: the SSH hosts from ~/.ssh/config.d as a homelab.
+
+usage: lab.py status [TARGET]            uptime, load, RAM, disks, updates, reboot
+       lab.py run [-y] [--timeout S] TARGET COMMAND
+                                         run COMMAND on hosts in parallel (asks first)
+       lab.py certs [list|add HOST[:PORT]|rm HOST[:PORT]]
+                                         TLS certificates: days left, trusted or not
+       lab.py fwd HOST [PORT | TARGET:PORT] [LOCAL_PORT]
+                                         port forward over SSH, opens the browser
+       lab.py myip                       public IP, way out, DNS servers
+
+TARGET: all (default for status), a group (vscode-group name or file name
+in ~/.ssh/config.d), a host, or several comma-separated.
+status, certs and myip only read. run executes what you give it.
+"""
+import datetime
+import json
+import os
+import re
+import shutil
+import socket
+import ssl
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import nettree as nt  # noqa: E402
+
+c, BOLD, DIM, RED, GREEN, YELLOW = nt.c, nt.BOLD, nt.DIM, nt.RED, nt.GREEN, nt.YELLOW
+CONFIG_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "devenv")
+SSH_OPTS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=5"]
+
+
+def die(msg, code=1):
+    print(f"lab: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+# ---------------------------------------------------------------- targets
+
+def resolve_targets(spec):
+    """'all' / group / host / comma list -> [(group, host)] in config order."""
+    hosts = nt.ssh_hosts()
+    if not hosts:
+        die("no hosts in ~/.ssh/config.d (sshz add)")
+    files = {g: f[:-5] for g, f in nt.GROUP_FILES.items()}
+    picked = []
+    for part in [p.strip() for p in (spec or "all").split(",") if p.strip()]:
+        if part == "all":
+            match = hosts
+        else:
+            match = [(g, h) for g, h in hosts if part in (h, g, files.get(g))]
+        if not match:
+            names = sorted({g for g, _ in hosts}) + [h for _, h in hosts]
+            die(f"'{part}' is no host or group (known: all, {', '.join(names)})")
+        picked += [m for m in match if m not in picked]
+    return picked
+
+
+def ssh(host, script, timeout=30):
+    try:
+        p = subprocess.run(["ssh", "-n", *SSH_OPTS, host, script], capture_output=True, text=True, timeout=timeout)
+        return p.returncode, p.stdout, p.stderr
+    except subprocess.TimeoutExpired:
+        return 124, "", "timeout"
+
+
+def table(rows, header=None):
+    rows = ([header] if header else []) + rows
+    widths = [max(nt.vlen(r[k]) for r in rows if k < len(r)) for k in range(max(len(r) for r in rows))]
+    out = []
+    for i, r in enumerate(rows):
+        cells = [cell + " " * (widths[k] - nt.vlen(cell)) for k, cell in enumerate(r)]
+        line = "  ".join(cells).rstrip()
+        out.append(c(DIM, line) if header and i == 0 else line)
+    return "\n".join(out)
+
+
+# ---------------------------------------------------------------- status
+
+STATUS = r"""
+echo "up=$(cut -d. -f1 /proc/uptime)"
+echo "load=$(cut -d' ' -f1 /proc/loadavg)"
+echo "cpus=$(nproc 2>/dev/null || grep -c ^processor /proc/cpuinfo)"
+awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} END{print "mem=" t " " a}' /proc/meminfo
+df -P -x tmpfs -x devtmpfs -x overlay -x squashfs -x efivarfs 2>/dev/null |
+  awk 'NR>1 {gsub("%","",$5); print "disk=" $5 " " $4 " " $6}'
+if command -v apt >/dev/null 2>&1; then
+  l=$(apt list --upgradable 2>/dev/null | grep -c upgradable)
+  sec=$(apt list --upgradable 2>/dev/null | grep -c -- '-security')
+  age=$(find /var/lib/apt/lists -maxdepth 1 -name '*Release' -printf '%T@\n' 2>/dev/null | sort -n | tail -1 | cut -d. -f1)
+  echo "updates=$l $sec ${age:-0}"
+fi
+[ -f /var/run/reboot-required ] && echo reboot=yes
+exit 0
+"""
+
+
+def human_uptime(sec):
+    d, rest = divmod(sec, 86400)
+    h = rest // 3600
+    return f"{d}d {h}h" if d else f"{h}h {rest % 3600 // 60}m"
+
+
+def parse_status(out):
+    st = {"disks": []}
+    for line in out.splitlines():
+        k, _, v = line.partition("=")
+        if k == "up":
+            st["up"] = int(v or 0)
+        elif k == "load":
+            st["load"] = float(v or 0)
+        elif k == "cpus":
+            st["cpus"] = max(1, int(v or 1))
+        elif k == "mem":
+            t, a = (v.split() + ["0", "0"])[:2]
+            st["mem"] = (int(t), int(a))
+        elif k == "disk":
+            pct, avail_kb, mnt = (v.split(" ", 2) + ["", "", ""])[:3]
+            if pct.isdigit():
+                st["disks"].append((int(pct), int(avail_kb or 0), mnt))
+        elif k == "updates":
+            n, sec, age = (v.split() + ["0", "0", "0"])[:3]
+            st["updates"] = (int(n), int(sec), int(age))
+        elif k == "reboot":
+            st["reboot"] = True
+    return st
+
+
+def level(value, warn, bad):
+    return RED if value >= bad else YELLOW if value >= warn else GREEN
+
+
+def cmd_status(args):
+    targets = resolve_targets(args[0] if args else "all")
+    with ThreadPoolExecutor(16) as pool:
+        results = list(pool.map(lambda gh: ssh(gh[1], STATUS), targets))
+    rows, notes, now = [], [], time.time()
+    group_prev = None
+    for (group, host), (code, out, err) in zip(targets, results):
+        if group != group_prev:
+            rows.append([c(BOLD, group)])
+            group_prev = group
+        if code not in (0,) and not out:
+            rows.append(["  " + c(BOLD, host), c(RED, "unreachable"), c(DIM, (err.strip().splitlines() or [""])[-1][:60])])
+            continue
+        st = parse_status(out)
+        load = st.get("load", 0) / st.get("cpus", 1)
+        total, avail = st.get("mem", (0, 0))
+        mem = 100 - (avail * 100 // total) if total else 0
+        disks = sorted(st["disks"], reverse=True)
+        worst = disks[0] if disks else (0, 0, "")
+        disk = c(level(worst[0], 80, 90), f"{worst[0]}%") + c(DIM, f" {worst[2]}")
+        for pct, _, mnt in disks[1:]:
+            if pct >= 80:
+                disk += "  " + c(level(pct, 80, 90), f"{pct}%") + c(DIM, f" {mnt}")
+        if "updates" in st:
+            n, sec, age = st["updates"]
+            upd = c(RED, f"{n} ({sec} security)") if sec else c(YELLOW, str(n)) if n else c(GREEN, "0")
+            if age and now - age > 7 * 86400:
+                upd += c(DIM, f"  lists {int((now - age) // 86400)}d old")
+        else:
+            upd = c(DIM, "-")
+        rows.append([
+            "  " + c(BOLD, host),
+            human_uptime(st.get("up", 0)),
+            c(level(load, 0.8, 1.5), f"{st.get('load', 0):.2f}") + c(DIM, f"/{st.get('cpus', 1)}"),
+            c(level(mem, 80, 90), f"{mem}%"),
+            disk,
+            upd,
+            c(YELLOW, "reboot needed") if st.get("reboot") else "",
+        ])
+    print(table(rows, ["host", "up", "load", "ram", "disk (fullest)", "updates", ""]))
+    print(c(DIM, "\nread-only. updates: apt's last list refresh (apt update on the host refreshes it)"))
+    return 0
+
+
+# ---------------------------------------------------------------- run
+
+def confirm(question):
+    try:
+        with open("/dev/tty") as tty:
+            sys.stderr.write(f"{question} [y/N] ")
+            sys.stderr.flush()
+            return tty.readline().strip().lower() in ("y", "yes", "j", "ja")
+    except OSError:
+        return False
+
+
+def cmd_run(args):
+    yes, timeout = False, 60
+    while args and args[0].startswith("-"):
+        a = args.pop(0)
+        if a in ("-y", "--yes"):
+            yes = True
+        elif a == "--timeout" and args:
+            timeout = int(args.pop(0))
+        else:
+            die(f"run: unknown option {a}", 2)
+    if len(args) < 2:
+        die("usage: run [-y] [--timeout S] TARGET COMMAND   e.g. run Server-Felix 'df -h /'", 2)
+    targets = resolve_targets(args[0])
+    command = " ".join(args[1:])
+    print(c(BOLD, "command  ") + command, file=sys.stderr)
+    print(c(BOLD, "on       ") + ", ".join(h for _, h in targets), file=sys.stderr)
+    if not yes and not confirm(f"run it on {len(targets)} host(s)?"):
+        print("aborted", file=sys.stderr)
+        return 1
+
+    def one(gh):
+        start = time.time()
+        code, out, err = ssh(gh[1], command, timeout=timeout)
+        return code, out, err, time.time() - start
+
+    with ThreadPoolExecutor(16) as pool:
+        results = list(pool.map(one, targets))
+    failed = 0
+    for (_, host), (code, out, err, took) in zip(targets, results):
+        mark = c(GREEN, "ok") if code == 0 else c(RED, f"exit {code}")
+        failed += code != 0
+        print(f"\n{c(BOLD, host)}  {mark}  {c(DIM, f'{took:.1f} s')}")
+        for line in (out + err).rstrip("\n").splitlines():
+            print("  " + line)
+    print(c(DIM, f"\n{len(targets) - failed} ok, {failed} failed"))
+    return 1 if failed else 0
+
+
+# ---------------------------------------------------------------- certs
+
+CERTS_FILE = os.path.join(CONFIG_DIR, "certs.txt")
+TLS_PORTS = (443, 8006, 8007, 8443, 9443)
+
+
+def cert_targets():
+    extra = []
+    try:
+        with open(CERTS_FILE, encoding="utf-8") as fh:
+            extra = [l.strip() for l in fh if l.strip() and not l.startswith("#")]
+    except OSError:
+        pass
+    return extra
+
+
+def split_target(t):
+    host, _, port = t.rpartition(":") if re.search(r":\d+$", t) else (t, "", "443")
+    return host, int(port)
+
+
+def port_open(host, port):
+    try:
+        with socket.create_connection((host, port), timeout=1.5):
+            return True
+    except OSError:
+        return False
+
+
+def cert_info(host, port, sni):
+    """(days_left, subject, issuer, trusted, error)."""
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    try:
+        with socket.create_connection((host, port), timeout=4) as sock:
+            with ctx.wrap_socket(sock, server_hostname=sni) as tls:
+                der = tls.getpeercert(binary_form=True)
+    except (OSError, ssl.SSLError) as e:
+        return None, "", "", False, str(e)[:60]
+    with tempfile.NamedTemporaryFile("w", suffix=".pem", delete=False) as fh:
+        fh.write(ssl.DER_cert_to_PEM_cert(der))
+        path = fh.name
+    try:
+        info = ssl._ssl._test_decode_cert(path)  # stdlib decoder; no extra packages
+    finally:
+        os.unlink(path)
+    end = datetime.datetime.strptime(info["notAfter"], "%b %d %H:%M:%S %Y %Z").replace(tzinfo=datetime.timezone.utc)
+    days = (end - datetime.datetime.now(datetime.timezone.utc)).days
+    name = lambda field: ", ".join(v for rdn in info.get(field, ()) for k, v in rdn if k in ("commonName", "organizationName"))
+    trusted = False
+    if sni:
+        try:
+            with socket.create_connection((host, port), timeout=4) as sock:
+                with ssl.create_default_context().wrap_socket(sock, server_hostname=sni):
+                    trusted = True
+        except (OSError, ssl.SSLError):
+            trusted = False
+    return days, name("subject"), name("issuer"), trusted, ""
+
+
+def cmd_certs(args):
+    if args and args[0] in ("add", "rm"):
+        if len(args) != 2:
+            die(f"usage: certs {args[0]} HOST[:PORT]", 2)
+        items = cert_targets()
+        if args[0] == "add" and args[1] not in items:
+            items.append(args[1])
+        elif args[0] == "rm":
+            if args[1] not in items:
+                die(f"{args[1]} is not in the list")
+            items.remove(args[1])
+        os.makedirs(CONFIG_DIR, exist_ok=True)
+        with open(CERTS_FILE, "w", encoding="utf-8") as fh:
+            fh.write("# certs add HOST[:PORT] - names to check (your domains)\n" + "".join(i + "\n" for i in items))
+        print(f"{args[0]} {args[1]}  ({CERTS_FILE})")
+        return 0
+    if args and args[0] == "list":
+        for t in cert_targets():
+            print(t)
+        return 0
+    checks = []  # (label, host, port, sni)
+    for t in cert_targets():
+        host, port = split_target(t)
+        checks.append((f"{host}:{port}", host, port, host))
+    hosts = nt.ssh_hosts()
+    with ThreadPoolExecutor(32) as pool:
+        resolved = dict(zip([h for _, h in hosts], pool.map(nt.ssh_resolve, [h for _, h in hosts])))
+        probes = [(h, resolved[h]["ip"], p) for _, h in hosts if resolved[h]["ip"] for p in TLS_PORTS]
+        opened = list(pool.map(lambda x: port_open(x[1], x[2]), probes))
+    for (h, ip, p), ok in zip(probes, opened):
+        if ok:
+            checks.append((f"{h}:{p}", ip, p, None))
+    if not checks:
+        print("nothing to check: no TLS ports open on your hosts; add your domains: certs add cloud.example.org")
+        return 0
+    with ThreadPoolExecutor(16) as pool:
+        infos = list(pool.map(lambda x: cert_info(x[1], x[2], x[3]), checks))
+    rows = []
+    for (label, _, _, sni), (days, subj, issuer, trusted, err) in zip(checks, infos):
+        if days is None:
+            if not sni and ("UNRECOGNIZED_NAME" in err or "HANDSHAKE" in err.upper()):
+                rows.append([c(BOLD, label), c(DIM, "-"), c(DIM, "by IP"), "",
+                             c(DIM, "answers only for a name (reverse proxy): certs add YOUR.DOMAIN")])
+            else:
+                rows.append([c(BOLD, label), c(RED, "no TLS"), "", "", c(DIM, err)])
+            continue
+        left = c(RED if days < 7 else YELLOW if days < 21 else GREEN, f"{days} days")
+        trust = (c(GREEN, "trusted") if trusted else c(YELLOW, "not trusted")) if sni else c(DIM, "by IP")
+        self_signed = subj and subj == issuer
+        rows.append([c(BOLD, label), left, trust, subj, c(DIM, "self-signed" if self_signed else issuer)])
+    print(table(rows, ["where", "expires in", "chain", "for", "issued by"]))
+    print(c(DIM, "\nread-only. Hosts by IP: the TLS ports of your SSH hosts (no name, so no trust check);"
+                 "\nyour domains (certs add NAME) are checked with name and chain."))
+    return 0
+
+
+# ---------------------------------------------------------------- fwd
+
+WEB = {8006: "https", 8007: "https", 443: "https", 8443: "https", 9443: "https"}
+
+
+def free_port(want):
+    for port in [want] + list(range(max(want, 1024), max(want, 1024) + 50)) + [0]:
+        try:
+            with socket.socket() as s:
+                s.bind(("127.0.0.1", port))
+                return s.getsockname()[1]
+        except OSError:
+            continue
+    return 0
+
+
+def open_browser(url):
+    if os.environ.get("DEVENV_NO_BROWSER"):
+        return False
+    for cmd in (["xdg-open", url], ["distrobox-host-exec", "xdg-open", url]):
+        if shutil.which(cmd[0]):
+            try:
+                subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                return True
+            except OSError:
+                continue
+    return False
+
+
+def pick_port(host):
+    svc = nt.services_probe(host)
+    if not svc:
+        die(f"cannot reach {host} (sshz {host} first)")
+    by_container = {}
+    for ct in svc["containers"]:
+        for label in ct["ports"]:
+            if label.isdigit():
+                by_container.setdefault(int(label), ct["name"])
+    items = []
+    for p in sorted(svc["ports"]):
+        e = svc["ports"][p]
+        name = by_container.get(p) or nt.port_name(p) or ",".join(sorted(e["procs"]))
+        items.append(f"{p:<6} {name:<28} {'local only' if e['local'] else ''}".rstrip())
+    if not items:
+        die(f"{host} listens on no TCP port")
+    if shutil.which("fzf") and sys.stdin.isatty():
+        p = subprocess.run(["fzf", "--prompt", f"{host} port> ", "--height", "40%", "--reverse"],
+                           input="\n".join(items), capture_output=False, stdout=subprocess.PIPE, text=True)
+        choice = p.stdout.strip()
+    else:
+        for i, it in enumerate(items, 1):
+            print(f"  {i:>2}  {it}", file=sys.stderr)
+        try:
+            with open("/dev/tty") as tty:
+                sys.stderr.write("number: ")
+                sys.stderr.flush()
+                n = int(tty.readline().strip())
+            choice = items[n - 1]
+        except (OSError, ValueError, IndexError):
+            choice = ""
+    if not choice:
+        die("no port chosen")
+    return int(choice.split()[0])
+
+
+def cmd_fwd(args):
+    if not args:
+        die("usage: fwd HOST [PORT | TARGET:PORT] [LOCAL_PORT]   (no PORT: pick from what HOST listens on)", 2)
+    host = args[0]
+    target = args[1] if len(args) > 1 else str(pick_port(host))
+    if ":" in target:
+        dest, _, rport = target.rpartition(":")
+    else:
+        dest, rport = "localhost", target
+    if not rport.isdigit():
+        die(f"'{target}' is no port", 2)
+    rport = int(rport)
+    lport = free_port(int(args[2]) if len(args) > 2 else rport)
+    if not lport:
+        die("no free local port")
+    proc = subprocess.Popen(["ssh", "-N", *SSH_OPTS, "-o", "ExitOnForwardFailure=yes",
+                             "-L", f"127.0.0.1:{lport}:{dest}:{rport}", host])
+    for _ in range(50):
+        if proc.poll() is not None:
+            die(f"ssh ended (exit {proc.returncode})")
+        if port_open("127.0.0.1", lport):
+            break
+        time.sleep(0.2)
+    scheme = WEB.get(rport, "http")
+    url = f"{scheme}://localhost:{lport}"
+    print(c(BOLD, f"{url}") + c(DIM, f"  ->  {host}: {dest}:{rport}   Ctrl+C ends the tunnel"))
+    if rport not in (22,) and open_browser(url):
+        print(c(DIM, "opened in the browser (not a web service? just close the tab)"))
+    try:
+        proc.wait()
+    except KeyboardInterrupt:
+        proc.terminate()
+        proc.wait()
+        print()
+    return 0
+
+
+# ---------------------------------------------------------------- myip
+
+def fetch(url):
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "devenv-myip"})
+        with urllib.request.urlopen(req, timeout=4) as r:
+            return r.read().decode().strip()
+    except OSError:
+        return None
+
+
+def dns_servers():
+    """[(link, server)] from resolvectl (host), else resolv.conf."""
+    cmd = ["resolvectl", "dns"]
+    if not shutil.which("resolvectl") and shutil.which("distrobox-host-exec"):
+        cmd = ["distrobox-host-exec"] + cmd
+    code, out = nt.run(cmd)
+    result = []
+    if code == 0:
+        for line in out.splitlines():
+            m = re.match(r"(Global|Link \d+ \(([^)]+)\)):\s*(.*)", line)
+            if m and m.group(3).strip():
+                link = m.group(2) or "global"
+                result += [(link, s) for s in m.group(3).split()]
+    if not result:
+        try:
+            with open("/etc/resolv.conf") as fh:
+                result = [("resolv.conf", l.split()[1]) for l in fh if l.startswith("nameserver")]
+        except OSError:
+            pass
+    return result
+
+
+def cmd_myip(args):
+    dev, gw = nt.route_get("1.1.1.1")
+    conn = nt.nm_connections().get(dev)
+    kind = nt.kind_label(dev, conn)
+    with ThreadPoolExecutor(4) as pool:
+        v4, v6 = pool.map(fetch, ["https://api.ipify.org", "https://api6.ipify.org"])
+    try:
+        name = socket.gethostbyaddr(v4)[0] if v4 else ""
+    except OSError:
+        name = ""
+    print(c(BOLD, "public IPv4  ") + (v4 or c(RED, "unknown (offline?)")) + (c(DIM, f"  {name}") if name else ""))
+    print(c(BOLD, "public IPv6  ") + (v6 if v6 and ":" in v6 else c(DIM, "none")))
+    print(c(BOLD, "way out      ") + f"{c(RED, dev)}  {kind}" + (c(DIM, f"  via {gw}") if gw else ""))
+    print(c(BOLD, "DNS          "), end="")
+    servers = dns_servers()
+    if not servers:
+        print(c(DIM, "unknown"))
+    for i, (link, s) in enumerate(servers):
+        try:
+            n = socket.gethostbyaddr(s)[0]
+        except OSError:
+            n = ""
+        print(("" if i == 0 else " " * 13) + f"{s}" + (c(DIM, f"  {n}") if n else "") + c(DIM, f"  ({link})"))
+    try:
+        socket.gethostbyname("pi.hole")
+        print(c(BOLD, "Pi-hole      ") + c(GREEN, "answers your DNS queries (pi.hole resolves)"))
+    except OSError:
+        pass
+    print(c(DIM, "\nthe public IP comes from api.ipify.org"))
+    return 0
+
+
+def main(argv):
+    if len(argv) < 2 or argv[1] in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        return 0
+    cmd, args = argv[1], argv[2:]
+    handlers = {"status": cmd_status, "run": cmd_run, "certs": cmd_certs, "fwd": cmd_fwd, "myip": cmd_myip}
+    if cmd not in handlers:
+        die(f"unknown command '{cmd}'\n\n{__doc__.strip()}", 2)
+    return handlers[cmd](args)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

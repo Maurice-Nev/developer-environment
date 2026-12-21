@@ -1,0 +1,39 @@
+names: lab labstatus certs fwd run
+labstatus, sshz run, fwd, certs - your homelab (also: dev lab ...)
+
+STATUS (read-only)
+  labstatus              every host in ~/.ssh/config.d: uptime, load per CPU, RAM,
+                         the fullest disk (and every other one at 80% or more),
+                         pending apt updates (security ones in red), "reboot needed"
+  labstatus GROUP|HOST   only these, e.g. labstatus Server-Felix, labstatus docker
+  Colors: yellow from 80% disk/RAM or load 0.8 per CPU, red from 90% / 1.5.
+  Updates count what apt knew at its last list refresh.
+
+RUN A COMMAND ON SEVERAL SERVERS
+  sshz run TARGET 'CMD'  runs CMD on all of them in parallel, after asking
+  sshz run -y ...        without asking;  --timeout S  (default 60)
+  TARGET                 all, a group, a host, or a comma list: docker,pbs
+  Output per host with exit code and time; exit 1 if one failed.
+
+PORT FORWARD
+  fwd HOST               pick one of the ports HOST listens on (fzf), forward it
+  fwd HOST PORT          localhost:PORT -> HOST's PORT, opens the browser
+  fwd HOST IP:PORT       a port HOST can reach, e.g. fwd docker 172.17.0.2:80
+  fwd HOST PORT LOCAL    choose the local port (taken? the next free one)
+  Ctrl+C ends the tunnel. Works for ports bound to localhost on the server.
+
+CERTIFICATES (read-only)
+  certs                  TLS ports of your hosts (443 8006 8007 8443 9443) and your
+                         domains: days until expiry, trusted chain, self-signed
+  certs add DOMAIN[:PORT]   check this name too (your public services)
+  certs rm DOMAIN / certs list
+  By IP there is no name, so no trust check; reverse proxies need the domain.
+
+EXAMPLES
+  labstatus
+  sshz run Server-Felix 'df -h /'
+  fwd docker 9443
+  certs add cloud.example.org
+
+SEE ALSO
+  nettree --services (what listens where), myip
