@@ -57,7 +57,7 @@ _sh_all_names() {
 sshhost_file() {
 	local f
 	while IFS= read -r f; do
-		sshhost_names "$f" | grep -qxF "$1" && { printf '%s\n' "$f"; return 0; }
+		sshhost_names "$f" | grep -xF -- "$1" >/dev/null && { printf '%s\n' "$f"; return 0; }
 	done < <(sshhost_files)
 	return 1
 }
@@ -293,7 +293,7 @@ sshhost_add() {
 	log_step "new SSH host"
 	_sh_ask host "Name (what you type: sshz NAME)" ""
 	_sh_check_name "$host"
-	_sh_all_names | grep -qxF "$host" && die "'$host' exists already (sshz edit $host)"
+	_sh_all_names | grep -xF -- "$host" >/dev/null && die "'$host' exists already (sshz edit $host)"
 	_sh_ask hostname "IP address or DNS name" ""
 	[[ -n "$hostname" && "$hostname" != *[[:space:]]* ]] || die "invalid address '$hostname'"
 	_sh_ask user "User on the server" "root"
@@ -337,7 +337,7 @@ sshhost_edit() {
 	_sh_ask newname "Name" "$host"
 	if [[ "$newname" != "$host" ]]; then
 		_sh_check_name "$newname"
-		_sh_all_names | grep -qxF "$newname" && die "'$newname' exists already"
+		_sh_all_names | grep -xF -- "$newname" >/dev/null && die "'$newname' exists already"
 	fi
 	_sh_ask hostname "IP address or DNS name" "$(_sh_get "$file" "$host" HostName)"
 	_sh_ask user "User on the server" "$(_sh_get "$file" "$host" User)"

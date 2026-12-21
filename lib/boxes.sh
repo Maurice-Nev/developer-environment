@@ -167,7 +167,7 @@ _box_create() {
 }
 
 box_require() {
-	box_names | grep -qx "$1" || die "unknown box '$1' (defined: $(box_names | tr '\n' ' '))"
+	box_names | grep -x -- "$1" >/dev/null || die "unknown box '$1' (defined: $(box_names | tr '\n' ' '))"
 }
 
 box_exists() { engine container inspect "$1" >/dev/null 2>&1; }
