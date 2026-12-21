@@ -28,6 +28,7 @@ cheat() {
   print -P "  %F{red}g%f git  %F{red}gs%f status  %F{red}gl%f log  %F{red}gd%f diff  %F{red}gco%f checkout"
   print -P "%BShell%b"
   print -P "  %F{red}whereami%f   which server and system"
+  print -P "  %F{red}sshz%f host  ssh on to another server, into this shell there"
   print -P "  local additions: ${DEVENV_SHELL_DIR/#$HOME/~}/zshrc.local (kept on updates)"
   print -P "  %F{244}the workstation's p, pi, prep, mise and dev are not available here%f"
 }
