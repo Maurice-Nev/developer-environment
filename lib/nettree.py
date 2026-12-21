@@ -349,8 +349,13 @@ def guest_cells(g):
     tag = "%s %4d" % ("CT" if g["kind"] == "ct" else "VM", g["id"])
     if g["state"] != "running":
         return [c(DIM, f"{tag}  {g['name']}"), c(DIM, "○ stopped"), "", "", "", ""]
-    hint = c(DIM, "not in SSH config" + (" (sshz add)" if g["ip"] else ""))
-    return [c(DIM, tag) + f"  {g['name']}", c(GREEN, "● running"), g["ip"] or "", "", "", hint]
+    if g["ip"]:
+        return [c(DIM, tag) + f"  {g['name']}", c(GREEN, "● running"), g["ip"], "", "",
+                c(DIM, "not in SSH config (sshz add)")]
+    # No ARP entry on the Proxmox host: the VM has been quiet or blocks
+    # ping (typical for Windows). Nothing is asked inside the VM.
+    return [c(DIM, tag) + f"  {g['name']}", c(GREEN, "● running"), c(DIM, "IP unknown"), "", "",
+            c(DIM, "not in SSH config; no recent traffic seen by Proxmox (or blocks ping)")]
 
 
 def tree(lines):
