@@ -8,13 +8,21 @@ mkcd() { mkdir -p -- "$1" && cd -- "$1"; }
 # sshz [ssh options] HOST: ssh straight into the devenv shell that
 # `dev remote-shell HOST` installed there; plain login shell (with a hint) if
 # it is not installed. A plain `ssh HOST` stays the server's own shell.
+# Normally just `ssh -P devenv`: the start command sits in ~/.ssh/config
+# (Match tagged devenv), so the command line, which terminals show in the
+# title, stays short. Spelled out when that block does not apply (on a
+# server, or with another owner name).
 sshz() {
   (( $# )) || { print -u2 "usage: sshz [ssh options] HOST"; return 1 }
+  if [[ $DEVENV_CONTEXT != remote && -z $DEVENV_REMOTE_SHELL_OWNER ]]; then
+    ssh -P devenv "$@"
+    return
+  fi
   local dir
   if [[ $DEVENV_CONTEXT == remote && -n $DEVENV_SHELL_DIR ]]; then
     dir=${DEVENV_SHELL_DIR:t}  # hopping on from a server: same folder name
   else
-    dir="devenv-shell-${DEVENV_REMOTE_SHELL_OWNER:-${USER:-$(id -un)}}"
+    dir="devenv-shell-${DEVENV_REMOTE_SHELL_OWNER}"
   fi
   # Runs in the server's login shell (sh syntax).
   ssh -t "$@" "d=\"\$HOME/.local/share/$dir\"

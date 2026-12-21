@@ -6,3 +6,12 @@ Host *
 	AddKeysToAgent yes
 	ServerAliveInterval 60
 	HashKnownHosts no
+
+# `sshz HOST` (= ssh -P devenv HOST): straight into the devenv shell that
+# `dev remote-shell HOST` installed (folder devenv-shell-<local user>, %u),
+# else the server's login shell. Kept here so the command line stays short
+# (terminals like Ptyxis show it in the title). Plain ssh and VS Code do not
+# carry the tag and are not affected.
+Match tagged devenv
+	RequestTTY yes
+	RemoteCommand d="$HOME/.local/share/devenv-shell-%u"; if [ -r "$d/.zshrc" ] && command -v zsh >/dev/null 2>&1; then ZDOTDIR="$d" exec zsh -i; fi; echo "sshz: no devenv shell here (dev remote-shell <host>), using the default shell" >&2; exec "${SHELL:-/bin/sh}" -l
