@@ -286,12 +286,14 @@ _sh_scan_pick() {
 	log_step "scanning ${nets:-your networks} (10-20 s) ..."
 	out="$(python3 "$DEVENV_ROOT/lib/nettree.py" --devices ${nets:+--scan "$nets"})" || die "scan failed"
 	[[ -n "$out" ]] || die "no unknown devices found${nets:+ in $nets}"
-	while IFS=$'\t' read -r ip ms ssh name net; do
+	# Tab is IFS whitespace: empty fields would collapse, so read with \037.
+	while IFS=$'\037' read -r ip ms ssh name net; do
 		[[ -n "$ip" ]] || continue
 		if [[ "$ssh" == open ]]; then ssh="ssh ✓"; else ssh="ssh ✗"; fi
-		printf -v label '%-15s  %-7s  %-6s  %-28s  %s' "$ip" "${ms:+$ms ms}${ms:-ARP}" "$ssh" "$name" "$net"
+		if [[ -n "$ms" ]]; then ms="$ms ms"; else ms="ARP"; fi
+		printf -v label '%-15s  %-7s  %-6s  %-28s  %s' "$ip" "$ms" "$ssh" "${name:--}" "$net"
 		items+=("$label") ips+=("$ip") names+=("$name")
-	done <<<"$out"
+	done < <(tr '\t' '\037' <<<"$out")
 	line="$(_sh_pick "device" "${items[@]}")" || die "no device chosen"
 	for i in "${!items[@]}"; do
 		if [[ "${items[$i]}" == "$line" ]]; then

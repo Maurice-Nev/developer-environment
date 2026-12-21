@@ -226,7 +226,17 @@ def scan_defaults(ifaces, host_ips):
                 notes.append(f"{iface.network} on {i['name']} is large: scanning {net} "
                              f"(--scan {iface.network} for all of it)")
             nets.add(net)
-    return sorted(nets, key=lambda n: (n.network_address, n.prefixlen)), notes
+    return merge_networks(nets), notes
+
+
+def merge_networks(nets):
+    """Drop networks contained in others, so no address is scanned twice."""
+    nets = sorted(set(nets), key=lambda n: (n.version, n.prefixlen))
+    kept = []
+    for n in nets:
+        if not any(n.version == k.version and n.subnet_of(k) for k in kept):
+            kept.append(n)
+    return sorted(kept, key=lambda n: (n.version, n.network_address))
 
 
 def arp_neighbours():
@@ -241,6 +251,7 @@ def arp_neighbours():
 
 def scan(networks, known):
     """[(network, [(ip, ping_ms_or_None, name)])] of devices not in known."""
+    networks = merge_networks(networks)
     addrs = [str(a) for n in networks for a in n.hosts() if str(a) not in known]
     with ThreadPoolExecutor(128) as pool:
         times = dict(zip(addrs, pool.map(ping, addrs)))
@@ -268,11 +279,11 @@ def devices(scan_nets):
     groups = ssh_hosts()
     with ThreadPoolExecutor(32) as pool:
         resolved = list(pool.map(ssh_resolve, [h for _, h in groups]))
-    known = {r["ip"] for r in resolved if r["ip"]}
+    host_ips = {r["ip"] for r in resolved if r["ip"]}
     ifaces = interfaces(False)
-    known |= {ipaddress.ip_interface(a).ip.compressed for i in ifaces for a in i["addrs"]}
+    known = host_ips | {ipaddress.ip_interface(a).ip.compressed for i in ifaces for a in i["addrs"]}
     if scan_nets is None:
-        scan_nets, notes = scan_defaults(ifaces, list(known - {None}))
+        scan_nets, notes = scan_defaults(ifaces, sorted(host_ips))
         for note in notes:
             print(f"note: {note}", file=sys.stderr)
     rows = [(net, row) for net, found in scan(scan_nets, known) for row in found]

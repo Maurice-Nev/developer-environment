@@ -113,3 +113,11 @@ setup() { common_setup; }
 	run "$REPO/bin/dev" net --help
 	[[ "$output" == *"--devices"* ]]
 }
+
+@test "nettree merges overlapping scan networks (needs python3)" {
+	command -v python3 >/dev/null || skip "python3 not available"
+	run python3 -c 'import sys, ipaddress as i; sys.path.insert(0, "'"$REPO"'/lib"); import nettree as n
+print(" ".join(map(str, n.merge_networks([i.ip_network("192.168.68.0/24"), i.ip_network("192.168.68.0/22"), i.ip_network("10.0.10.0/24")]))))'
+	[ "$status" -eq 0 ]
+	[ "$output" = "10.0.10.0/24 192.168.68.0/22" ]
+}
