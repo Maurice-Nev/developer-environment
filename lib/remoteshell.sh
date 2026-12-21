@@ -11,6 +11,9 @@ REMOTESHELL_SRC="$DEVENV_ROOT/remote"
 REMOTESHELL_PLUGINS=(powerlevel10k zsh-autosuggestions zsh-syntax-highlighting)
 # Workstation files that go into the bundle (paths below home/dot_config/zsh).
 REMOTESHELL_ZSH_FILES=(aliases.zsh functions.zsh p10k-theme.zsh p10k-devenv.zsh banner.ans)
+# Static, pinned tools from ~/.local/bin (host/versions.env) for ls/lt, Ctrl+R
+# and z. Only shipped when the server has this machine's architecture.
+REMOTESHELL_TOOLS=(eza fzf zoxide)
 
 # remoteshell_owner: whose shell it is; part of the folder and profile name,
 # so several people can have their own shell on a shared account.
@@ -40,13 +43,14 @@ remoteshell_bundle() {
 	local dest="$1" arch="$2" f p
 	local plugins="${XDG_DATA_HOME:-$HOME/.local/share}/zsh/plugins"
 	local gs_dir="${GITSTATUS_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/gitstatus}"
-	mkdir -p "$dest/zsh" "$dest/plugins" "$dest/gitstatus"
+	mkdir -p "$dest/zsh" "$dest/plugins" "$dest/gitstatus" "$dest/bin"
 	cp "$REMOTESHELL_SRC/zsh/zshenv" "$dest/.zshenv"
 	cp "$REMOTESHELL_SRC/zsh/zshrc" "$dest/.zshrc"
 	cp "$DEVENV_ROOT/home/dot_p10k.zsh" "$dest/.p10k.zsh"
 	for f in "${REMOTESHELL_ZSH_FILES[@]}"; do
 		cp "$DEVENV_ROOT/home/dot_config/zsh/$f" "$dest/zsh/"
 	done
+	cp "$REMOTESHELL_SRC/zsh/remote.zsh" "$dest/zsh/"
 	for p in "${REMOTESHELL_PLUGINS[@]}"; do
 		[[ -d "$plugins/$p" ]] || die "plugin '$p' missing in $plugins (run: chezmoi apply)"
 		cp -a "$plugins/$p" "$dest/plugins/"
@@ -57,6 +61,17 @@ remoteshell_bundle() {
 		cp "$gs_dir/gitstatusd-linux-$arch" "$dest/gitstatus/"
 	else
 		log_warn "no gitstatusd for linux-$arch in $gs_dir: git status in the prompt stays empty"
+	fi
+	if [[ "$arch" == "$(arch_name)" ]]; then
+		for f in "${REMOTESHELL_TOOLS[@]}"; do
+			if [[ -x "$HOME/.local/bin/$f" ]]; then
+				cp "$HOME/.local/bin/$f" "$dest/bin/"
+			else
+				log_warn "$f not in ~/.local/bin (dev setup --stage userland): not shipped"
+			fi
+		done
+	else
+		log_warn "server is $arch, this machine $(arch_name): eza, fzf and zoxide not shipped"
 	fi
 }
 
@@ -108,7 +123,7 @@ remoteshell_install() {
 	remoteshell_bundle "$tmp" "$arch"
 	# Replace config and plugins, keep history, cache and zshrc.local.
 	tar -C "$tmp" -czf - . | _rs_ssh "$host" "set -e; d=\"\$HOME/.local/share/$dir\"
-		mkdir -p \"\$d\"; rm -rf \"\$d/zsh\" \"\$d/plugins\" \"\$d/gitstatus\"
+		mkdir -p \"\$d\"; rm -rf \"\$d/zsh\" \"\$d/plugins\" \"\$d/gitstatus\" \"\$d/bin\"
 		tar -xzf - -C \"\$d\"; chmod 700 \"\$d\"" || die "$host: copying the shell failed"
 	log_ok "shell in $zdotdir"
 

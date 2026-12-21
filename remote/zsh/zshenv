@@ -13,8 +13,12 @@ skip_global_compinit=1
 export GITSTATUS_CACHE_DIR="$ZDOTDIR/gitstatus"
 export GITSTATUS_AUTO_INSTALL=0
 
+# zoxide keeps its directory list inside the folder too.
+export _ZO_DATA_DIR="$ZDOTDIR/state"
+
+# eza, fzf and zoxide from the bundle (pinned, static) win over system ones.
 typeset -U path PATH
-path=("$HOME/.local/bin" "$HOME/bin" $path)
+path=("$ZDOTDIR/bin" "$HOME/.local/bin" "$HOME/bin" $path)
 
 export EDITOR="${EDITOR:-vi}"
 [[ -r $ZDOTDIR/zshenv.local ]] && source "$ZDOTDIR/zshenv.local"

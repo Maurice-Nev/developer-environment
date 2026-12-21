@@ -10,9 +10,16 @@ setup() {
 		mkdir -p "$XDG_DATA_HOME/zsh/plugins/$p"
 		touch "$XDG_DATA_HOME/zsh/plugins/$p/$p.zsh"
 	done
+	mkdir -p "$HOME/.local/bin"
+	for p in eza fzf zoxide; do
+		printf '#!/bin/sh\n' >"$HOME/.local/bin/$p"
+		chmod +x "$HOME/.local/bin/$p"
+	done
 	mkdir -p "$XDG_CACHE_HOME/gitstatus"
-	printf '#!/bin/sh\n' >"$XDG_CACHE_HOME/gitstatus/gitstatusd-linux-x86_64"
-	chmod +x "$XDG_CACHE_HOME/gitstatus/gitstatusd-linux-x86_64"
+	local arch
+	arch="$(uname -m)"
+	printf '#!/bin/sh\n' >"$XDG_CACHE_HOME/gitstatus/gitstatusd-linux-$arch"
+	chmod +x "$XDG_CACHE_HOME/gitstatus/gitstatusd-linux-$arch"
 	export DEVENV_REMOTE_SHELL_OWNER=alice
 }
 
@@ -29,23 +36,27 @@ setup() {
 	[ "$status" -ne 0 ]
 }
 
-@test "bundle contains config, plugins and gitstatusd" {
-	local b="$BATS_TEST_TMPDIR/bundle"
-	run lib remoteshell.sh remoteshell_bundle "$b" x86_64
+@test "bundle contains config, plugins, gitstatusd and tools" {
+	local b="$BATS_TEST_TMPDIR/bundle" arch
+	arch="$(uname -m)"
+	run lib remoteshell.sh remoteshell_bundle "$b" "$arch"
 	[ "$status" -eq 0 ]
-	for f in .zshenv .zshrc .p10k.zsh zsh/aliases.zsh zsh/functions.zsh \
+	for f in .zshenv .zshrc .p10k.zsh zsh/aliases.zsh zsh/functions.zsh zsh/remote.zsh \
 		zsh/p10k-theme.zsh zsh/p10k-devenv.zsh zsh/banner.ans \
-		plugins/powerlevel10k/powerlevel10k.zsh gitstatus/gitstatusd-linux-x86_64; do
+		plugins/powerlevel10k/powerlevel10k.zsh gitstatus/gitstatusd-linux-$arch \
+		bin/eza bin/fzf bin/zoxide; do
 		[ -e "$b/$f" ] || { echo "missing $f"; return 1; }
 	done
 	# Workstation-only parts stay out.
 	[ ! -e "$b/zsh/project.zsh" ]
 }
 
-@test "bundle without gitstatusd for the arch only warns" {
-	run lib remoteshell.sh remoteshell_bundle "$BATS_TEST_TMPDIR/bundle" aarch64
+@test "bundle for another architecture skips binaries with warnings" {
+	run lib remoteshell.sh remoteshell_bundle "$BATS_TEST_TMPDIR/bundle" riscv64
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"no gitstatusd for linux-aarch64"* ]]
+	[[ "$output" == *"no gitstatusd for linux-riscv64"* ]]
+	[[ "$output" == *"eza, fzf and zoxide not shipped"* ]]
+	[ ! -e "$BATS_TEST_TMPDIR/bundle/bin/eza" ]
 }
 
 @test "bundle fails when a plugin is missing" {

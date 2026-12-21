@@ -76,6 +76,9 @@ Außerhalb von Git-Projekten und für globale Standardversionen bleibt es still.
   (`~/.local/share/devenv-shell-<benutzer>`), und nur das VS-Code-Terminal startet diese zsh
   (Profil in den Maschinen-Einstellungen von VS Code auf dem Host). Login-Shell, `~/.zshrc`
   und `~/.bashrc` bleiben unangetastet, ein normales `ssh` landet weiter in der bash.
+  eza, fzf und zoxide (gepinnt, statisch) kommen mit, wenn der Server dieselbe Architektur hat,
+  also gehen `ls --tree`, `lt`, `z` und Strg+R. `cheat` zeigt dort die Server-Variante
+  (`remote/zsh/remote.zsh`); `p`, `pi`, `prep`, mise und `dev` gibt es dort nicht.
   Erneut aufrufen aktualisiert (History bleibt), `--remove` entfernt Ordner und Profil.
   Fehlt zsh, wird es per `sudo apt-get` installiert (fragt vorher).
 
