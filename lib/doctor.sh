@@ -162,19 +162,24 @@ doctor_vscode() {
 	while IFS= read -r box; do
 		[[ "$box" == "${DEVENV_VSCODE_BOX:-vscode}" ]] && continue
 		engine container inspect "$box" >/dev/null 2>&1 || continue
-		if [[ -z "$(box_volumes "$box")" ]]; then
+		server="$(box_vscode_server_dir "$box")"
+		if [[ -z "$server" ]]; then
 			_warn "$box: no own VS Code server directory (extensions shared with other boxes)" \
-				"add volume=\$HOME/.local/share/devenv/vscode-server/$box:\$HOME/.vscode-server to [$box] in boxes/distrobox.ini, then dev recreate $box"
+				"add volume= and init_hooks= like [dev] in boxes/distrobox.ini, then dev recreate $box"
 			continue
 		fi
-		server="$(box_volumes "$box" | head -n1)"
-		if ! engine container inspect --format '{{range .Mounts}}{{.Destination}} {{end}}' "$box" 2>/dev/null | grep -q '\.vscode-server'; then
-			_warn "$box: created before its VS Code server volume was added" "dev recreate $box"
-		elif compgen -G "$server/bin/*" >/dev/null; then
-			_ok "$box: own VS Code server"
-		else
-			_warn "$box: VS Code never attached" "dev enter $box, then: code ."
-		fi
+		case "$(box_vscode_server_state "$box")" in
+		old) _warn "$box: sees the shared ~/.vscode-server (created with the old mount)" "dev recreate $box" ;;
+		shared) _warn "$box: sees the shared ~/.vscode-server instead of its own" "dev recreate $box" ;;
+		stopped) log_skip "$box: not running, VS Code server directory not checked" ;;
+		*)
+			if compgen -G "$server/bin/*" >/dev/null; then
+				_ok "$box: own VS Code server"
+			else
+				_warn "$box: VS Code never attached" "dev enter $box, then: code ."
+			fi
+			;;
+		esac
 	done < <(box_names)
 }
 

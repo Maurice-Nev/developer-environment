@@ -83,10 +83,15 @@ vscode_remote_extensions() {
 		# Each box has its own ~/.vscode-server (volume in distrobox.ini). A box
 		# created before the volume was added would install into the shared
 		# directory, so it is skipped until it is recreated.
-		if [[ -n "$(box_volumes "$box")" ]] &&
-			! podman container inspect --format '{{range .Mounts}}{{.Destination}} {{end}}' "$box" 2>/dev/null | grep -q '\.vscode-server'; then
-			log_warn "$box: still without its own VS Code server directory - on the host: dev recreate $box"
-			continue
+		if [[ -n "$(box_vscode_server_dir "$box")" ]]; then
+			podman start "$box" >/dev/null 2>&1 || true
+			case "$(box_vscode_server_state "$box")" in
+			own) ;;
+			*)
+				log_warn "$box: does not see its own VS Code server directory - on the host: dev recreate $box"
+				continue
+				;;
+			esac
 		fi
 		# shellcheck disable=SC2016 # expanded inside the box
 		server="$(_box_exec "$box" sh -c 'ls -td "$HOME"/.vscode-server/bin/*/ 2>/dev/null | head -n1')"

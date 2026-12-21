@@ -125,6 +125,38 @@ box_volumes() {
 	return 0
 }
 
+# Where a box's own VS Code server directory is mounted inside the box; an
+# init hook binds it over ~/.vscode-server (see boxes/distrobox.ini).
+BOX_VSCODE_SERVER_MOUNT=/var/lib/devenv/vscode-server
+
+# box_vscode_server_dir BOX: host side of the box's VS Code server volume.
+box_vscode_server_dir() {
+	box_volumes "$1" | grep '/vscode-server/' | head -n1
+}
+
+# box_vscode_server_state BOX: how ~/.vscode-server looks inside the box:
+#   own      the box's own directory (inode equals the host side)
+#   shared   something else, e.g. the shared ~/.vscode-server
+#   stopped  box not running (not started just to check)
+#   old      created without the neutral mount point: needs recreate
+box_vscode_server_state() {
+	local box="$1" dir inner outer
+	dir="$(box_vscode_server_dir "$box")"
+	if ! engine container inspect --format '{{range .Mounts}}{{.Destination}} {{end}}' "$box" 2>/dev/null |
+		grep -q -- "$BOX_VSCODE_SERVER_MOUNT"; then
+		echo old
+		return 0
+	fi
+	if [[ "$(engine container inspect --format '{{.State.Running}}' "$box" 2>/dev/null)" != true ]]; then
+		echo stopped
+		return 0
+	fi
+	# shellcheck disable=SC2016 # expanded inside the box
+	inner="$(engine exec -u "$(id -un)" "$box" sh -c 'stat -c %i "$HOME/.vscode-server"' 2>/dev/null || true)"
+	outer="$(stat -c %i "$dir" 2>/dev/null || true)"
+	if [[ -n "$inner" && "$inner" == "$outer" ]]; then echo own; else echo shared; fi
+}
+
 # _box_create BOX: create host directories for its volumes, then assemble.
 _box_create() {
 	local box="$1" dir

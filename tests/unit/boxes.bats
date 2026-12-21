@@ -82,3 +82,18 @@ localhost/devenv-dev:20260102-0000" ]
 	run lib vscode.sh box_extension_list nosuchbox
 	[ -z "$output" ]
 }
+
+@test "box_vscode_server_dir finds the VS Code server volume of a box" {
+	run lib boxes.sh box_vscode_server_dir esp
+	[ "$output" = "$HOME/.local/share/devenv/vscode-server/esp" ]
+	run lib boxes.sh box_vscode_server_dir dev
+	[ -z "$output" ]
+}
+
+@test "the real distrobox.ini mounts VS Code server dirs at the neutral path with a hook" {
+	local ini="$REPO/boxes/distrobox.ini"
+	# A volume straight onto ~/.vscode-server is hidden by distrobox's home mount.
+	! grep -E '^volume=.*:\$HOME/\.vscode-server' "$ini"
+	[ "$(grep -c '^volume=.*vscode-server/.*:/var/lib/devenv/vscode-server$' "$ini")" -eq \
+		"$(grep -c '^init_hooks=mount --bind /var/lib/devenv/vscode-server \$HOME/\.vscode-server$' "$ini")" ]
+}
