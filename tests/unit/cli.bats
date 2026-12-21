@@ -105,3 +105,11 @@ setup() { common_setup; }
 	run "$REPO/bin/dev" net --scan bogus
 	[ "$status" -eq 2 ]
 }
+
+@test "net --devices is accepted and validates --scan (needs python3)" {
+	command -v python3 >/dev/null || skip "python3 not available"
+	run "$REPO/bin/dev" net --devices --scan bogus
+	[ "$status" -eq 2 ]
+	run "$REPO/bin/dev" net --help
+	[[ "$output" == *"--devices"* ]]
+}

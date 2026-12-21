@@ -14,6 +14,9 @@ usage: nettree.py [--scan [NET,...]] [--all] [--no-ssh]
             do not answer ping
   --scan NET[,NET]  only these networks, e.g. 192.168.68.0/22
                     (at most 4096 addresses each)
+  --devices only the scan, as tab-separated lines for scripts
+            (ip, ping ms, ssh port open|closed, DNS name, network);
+            used by `sshz add --scan`
   --all     also show interfaces that are down (docker0, virbr0, ...)
   --no-ssh  only ping (no SSH logins, no Proxmox details)
 """
@@ -252,6 +255,35 @@ def scan(networks, known):
     return result
 
 
+def ssh_port_open(ip):
+    try:
+        with socket.create_connection((ip, 22), timeout=1):
+            return True
+    except OSError:
+        return False
+
+
+def devices(scan_nets):
+    """--devices: scan only, one tab-separated line per unknown device."""
+    groups = ssh_hosts()
+    with ThreadPoolExecutor(32) as pool:
+        resolved = list(pool.map(ssh_resolve, [h for _, h in groups]))
+    known = {r["ip"] for r in resolved if r["ip"]}
+    ifaces = interfaces(False)
+    known |= {ipaddress.ip_interface(a).ip.compressed for i in ifaces for a in i["addrs"]}
+    if scan_nets is None:
+        scan_nets, notes = scan_defaults(ifaces, list(known - {None}))
+        for note in notes:
+            print(f"note: {note}", file=sys.stderr)
+    rows = [(net, row) for net, found in scan(scan_nets, known) for row in found]
+    with ThreadPoolExecutor(64) as pool:
+        ports = list(pool.map(ssh_port_open, [r[0] for _, r in rows]))
+    for (net, (ip, t, name)), port in zip(rows, ports):
+        ms = "" if t is None else f"{t:.0f}"
+        print("\t".join([ip, ms, "open" if port else "closed", name, str(net)]))
+    return 0
+
+
 def reverse_name(ip):
     try:
         return socket.gethostbyaddr(ip)[0]
@@ -331,11 +363,14 @@ def main(argv):
             i += 1
         opts.add(a)
         i += 1
-    unknown = opts - {"--scan", "--all", "--no-ssh", "-h", "--help"}
+    unknown = opts - {"--scan", "--all", "--no-ssh", "--devices", "-h", "--help"}
     if unknown or {"-h", "--help"} & opts:
         print(__doc__.strip())
         return 0 if not unknown else 2
     use_ssh = "--no-ssh" not in opts
+
+    if "--devices" in opts:
+        return devices(scan_nets)
 
     ifaces = interfaces("--all" in opts)
     conns = nm_connections()

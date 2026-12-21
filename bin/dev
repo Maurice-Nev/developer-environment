@@ -31,7 +31,7 @@ Commands:
   git-profile remove NAME
   net [--scan [NET,...]] [--all] [--no-ssh]
                          network tree: interfaces, VPN, SSH hosts, Proxmox VMs (also: nettree)
-  ssh-host add|edit|remove [NAME]
+  ssh-host add [--scan [NET]]|edit|remove [NAME]
                          guided editing of SSH hosts in ~/.ssh/config.d (also: sshz add|edit|rm)
   remote-shell [--remove] HOST...
                          own zsh in VS Code terminals on SSH hosts (folder + VS Code profile there)

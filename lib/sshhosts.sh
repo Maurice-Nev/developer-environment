@@ -276,11 +276,47 @@ _sh_check_name() {
 
 # ---------------------------------------------------------------- commands
 
+# _sh_scan_pick [NETS]: scan (nettree --devices), let the user pick a
+# device; prints "ip<TAB>suggested name".
+_sh_scan_pick() {
+	local nets="${1:-}" out line ip ms ssh name net label i
+	local -a items=() ips=() names=()
+	has python3 || die "--scan needs python3"
+	[[ -t 0 ]] || die "--scan needs a terminal to pick a device"
+	log_step "scanning ${nets:-your networks} (10-20 s) ..."
+	out="$(python3 "$DEVENV_ROOT/lib/nettree.py" --devices ${nets:+--scan "$nets"})" || die "scan failed"
+	[[ -n "$out" ]] || die "no unknown devices found${nets:+ in $nets}"
+	while IFS=$'\t' read -r ip ms ssh name net; do
+		[[ -n "$ip" ]] || continue
+		if [[ "$ssh" == open ]]; then ssh="ssh ✓"; else ssh="ssh ✗"; fi
+		printf -v label '%-15s  %-7s  %-6s  %-28s  %s' "$ip" "${ms:+$ms ms}${ms:-ARP}" "$ssh" "$name" "$net"
+		items+=("$label") ips+=("$ip") names+=("$name")
+	done <<<"$out"
+	line="$(_sh_pick "device" "${items[@]}")" || die "no device chosen"
+	for i in "${!items[@]}"; do
+		if [[ "${items[$i]}" == "$line" ]]; then
+			[[ "$line" == *"ssh ✗"* ]] && log_warn "${ips[$i]}: port 22 is closed (SSH off or another port)"
+			# pi-hole.fritz.box -> pi-hole
+			name="${names[$i]%%.*}"
+			name="$(tr '[:upper:]' '[:lower:]' <<<"$name" | tr -c 'a-z0-9._\n-' '-')"
+			printf '%s\t%s\n' "${ips[$i]}" "$name"
+			return 0
+		fi
+	done
+	die "no device chosen"
+}
+
 # shellcheck disable=SC2120 # called with and without arguments
 sshhost_add() {
 	local host="" hostname="" user="" port="" key="" group="" file block
+	local scan=0 scan_nets="" suggested=""
 	while (($#)); do
 		case "$1" in
+		--scan)
+			scan=1
+			if [[ -n "${2:-}" && "$2" != -* && "$2" == *[0-9]/[0-9]* ]]; then scan_nets="$2"; shift; fi
+			shift
+			;;
 		--hostname) hostname="${2:?}"; shift 2 ;;
 		--user) user="${2:?}"; shift 2 ;;
 		--port) port="${2:?}"; shift 2 ;;
@@ -290,8 +326,13 @@ sshhost_add() {
 		*) [[ -z "$host" ]] || die "ssh-host add: only one host name"; host="$1"; shift ;;
 		esac
 	done
-	log_step "new SSH host"
-	_sh_ask host "Name (what you type: sshz NAME)" ""
+	if ((scan)) && [[ -z "$hostname" ]]; then
+		local picked
+		picked="$(_sh_scan_pick "$scan_nets")"
+		hostname="${picked%%$'\t'*}" suggested="${picked#*$'\t'}"
+	fi
+	log_step "new SSH host${hostname:+ ($hostname)}"
+	_sh_ask host "Name (what you type: sshz NAME)" "$suggested"
 	_sh_check_name "$host"
 	_sh_all_names | grep -xF -- "$host" >/dev/null && die "'$host' exists already (sshz edit $host)"
 	_sh_ask hostname "IP address or DNS name" ""
@@ -404,6 +445,6 @@ sshhost_cmd() {
 	edit) sshhost_edit "$@" ;;
 	remove | rm | delete) sshhost_remove "$@" ;;
 	list | ls) sshhost_names ;;
-	*) die "ssh-host: add [NAME] [--hostname H --user U --port P --key K --group G] | edit [NAME] | remove [NAME] | list" ;;
+	*) die "ssh-host: add [NAME] [--scan [NET]] [--hostname H --user U --port P --key K --group G] | edit [NAME] | remove [NAME] | list" ;;
 	esac
 }

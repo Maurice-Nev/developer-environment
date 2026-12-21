@@ -85,6 +85,8 @@ Außerhalb von Git-Projekten und für globale Standardversionen bleibt es still.
   Gruppe, Key), bietet danach `ssh-copy-id`, einen Login-Test und `dev remote-shell` an und
   aktualisiert den VS-Code-Ordner. `sshz edit [host]` (Werte vorausgefüllt, Umbenennen möglich,
   fremde Optionen bleiben) und `sshz rm [host]` (auf Wunsch auch Host-Key und Server-Shell).
+  `sshz add --scan [NETZ]` sucht vorher unbekannte Geräte (wie `nettree --scan`, dazu ob Port 22
+  offen ist), lässt eins auswählen und übernimmt IP und einen Namen aus dem DNS-Namen.
   Dahinter steckt `dev ssh-host add|edit|remove`, auch mit Flags ohne Rückfragen
   (`--hostname`, `--user`, `--port`, `--key`, `--group`). Jede Gruppe ist eine Datei
   `~/.ssh/config.d/<gruppe>.conf`
