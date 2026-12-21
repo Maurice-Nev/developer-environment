@@ -121,3 +121,13 @@ print(" ".join(map(str, n.merge_networks([i.ip_network("192.168.68.0/24"), i.ip_
 	[ "$status" -eq 0 ]
 	[ "$output" = "10.0.10.0/24 192.168.68.0/22" ]
 }
+
+@test "nettree aligns cell rows across tree depths (needs python3)" {
+	command -v python3 >/dev/null || skip "python3 not available"
+	run env NO_COLOR=1 python3 -c 'import sys; sys.path.insert(0, "'"$REPO"'/lib"); import nettree as n
+print(n.tree([(0, "root"), (1, ["pve", "a@1.1.1.1", "ok"]), (2, ["VM 101  longer-name", "b@2.2.2.2", "ok"])]))'
+	[ "$status" -eq 0 ]
+	# the address column starts at the same position in both rows
+	a="${lines[1]%%a@*}"; b="${lines[2]%%b@*}"
+	[ "${#a}" -eq "${#b}" ]
+}

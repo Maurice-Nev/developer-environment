@@ -103,6 +103,7 @@ def route_get(ip):
 def kind_label(dev, conn):
     if conn:
         name, typ = conn
+        name = name.strip()
         t = {"802-11-wireless": "Wi-Fi", "802-3-ethernet": "LAN", "wireguard": "WireGuard VPN",
              "vpn": "VPN", "bridge": "bridge", "tun": "VPN"}.get(typ, typ)
         return f'{t} "{name}"'
@@ -117,8 +118,12 @@ def kind_label(dev, conn):
 
 # ---------------------------------------------------------------- ssh hosts
 
+GROUP_FILES = {}
+
+
 def ssh_hosts():
-    """[(group, host)] from config.d files, own-block hosts first, in order."""
+    """[(group, host)] from config.d files, own-block hosts first, in order.
+    Fills GROUP_FILES: group -> config file name."""
     hosts, seen = [], set()
     try:
         files = sorted(f for f in os.listdir(SSH_DIR) if f.endswith(".conf"))
@@ -133,6 +138,7 @@ def ssh_hosts():
             m = re.match(r"#\s*vscode-group:\s*(.+?)\s*$", line)
             if m:
                 group = m.group(1)
+        GROUP_FILES[group] = f
         for line in lines:
             m = re.match(r"\s*host\s+([^#]+)", line, re.I)
             if not m:
@@ -304,39 +310,59 @@ def reverse_name(ip):
 
 # ---------------------------------------------------------------- drawing
 
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def vlen(text):
+    return len(ANSI.sub("", text))
+
+
 def status(t):
     if t is None:
         return c(RED, "○ offline")
     return c(GREEN, "●") + c(DIM, f" {t:.0f} ms" if t >= 1 else " <1 ms")
 
 
-def host_line(alias, h, probe, use_ssh, width=11):
-    target = f"{(h['user'] + '@') if h['user'] else ''}{h['ip'] or h['hostname']}"
-    parts = [c(BOLD, f"{alias:<{width}}"), f"{target:<24}", status(h["ping"])]
+def target_of(h):
+    return f"{(h['user'] + '@') if h['user'] else ''}{h['ip'] or h['hostname']}"
+
+
+def host_cells(label, alias, h, probe, use_ssh):
+    """Row for a host from the SSH config:
+    label | status | user@address | ssh | shell | system."""
+    name = c(BOLD, label)
+    if alias != label:
+        name += c(DIM, f" (sshz {alias})")
+    ssh = shell = system = ""
     if use_ssh and h["ping"] is not None:
         if probe is None:
-            parts.append(c(YELLOW, "ssh ✗"))
+            ssh = c(YELLOW, "ssh ✗")
         else:
-            parts.append(c(GREEN, "ssh ✓"))
-            if probe["shell"]:
-                parts.append(c(RED, "zsh"))
-            if probe["pve"]:
-                parts.append(c(DIM, f"Proxmox {probe['pve']}"))
-            elif probe["os"]:
-                parts.append(c(DIM, probe["os"]))
-    return "  ".join(parts)
+            ssh = c(GREEN, "ssh ✓")
+            shell = c(RED, "zsh") if probe["shell"] else ""
+            system = c(DIM, f"Proxmox {probe['pve']}" if probe["pve"] else probe["os"])
+    return [name, status(h["ping"]), target_of(h), ssh, shell, system]
+
+
+def guest_cells(g):
+    """Row for a VM/CT that is not in the SSH config."""
+    tag = "%s %4d" % ("CT" if g["kind"] == "ct" else "VM", g["id"])
+    if g["state"] != "running":
+        return [c(DIM, f"{tag}  {g['name']}"), c(DIM, "○ stopped"), "", "", "", ""]
+    hint = c(DIM, "not in SSH config" + (" (sshz add)" if g["ip"] else ""))
+    return [c(DIM, tag) + f"  {g['name']}", c(GREEN, "● running"), g["ip"] or "", "", "", hint]
 
 
 def tree(lines):
-    """lines: list of (depth, text) -> drawn with ├── └── │ connectors."""
-    out = []
-    for i, (depth, text) in enumerate(lines):
+    """lines: (depth, text) or (depth, [cells]). Drawn with ├── └── │;
+    cell rows are aligned in columns across all depths."""
+    drawn = []
+    for i, (depth, item) in enumerate(lines):
         if depth == 0:
-            out.append(text)
+            drawn.append(("", item))
             continue
         prefix = ""
         for d in range(1, depth):
-            # is there a later sibling at depth d before we go shallower?
             more = False
             for dd, _ in lines[i + 1:]:
                 if dd < d:
@@ -352,7 +378,24 @@ def tree(lines):
             if dd == depth:
                 last = False
                 break
-        out.append(c(DIM, prefix + ("└── " if last else "├── ")) + text)
+        drawn.append((c(DIM, prefix + ("└── " if last else "├── ")), item))
+    widths = {}
+    for prefix, item in drawn:
+        if isinstance(item, list):
+            for k, cell in enumerate(item):
+                w = vlen(cell) + (vlen(prefix) if k == 0 else 0)
+                widths[k] = max(widths.get(k, 0), w)
+    out = []
+    for prefix, item in drawn:
+        if not isinstance(item, list):
+            out.append(prefix + item)
+            continue
+        last = max((k for k, cell in enumerate(item) if cell), default=0)
+        parts = []
+        for k, cell in enumerate(item[:last + 1]):
+            text = (prefix + cell) if k == 0 else cell
+            parts.append(text if k == last else text + " " * (widths[k] - vlen(text)))
+        out.append("  ".join(parts).rstrip())
     return "\n".join(out)
 
 
@@ -429,27 +472,32 @@ def main(argv):
                 continue
             by_group.setdefault(group, []).append(h)
         for group, hs in by_group.items():
-            lines.append((2, c(BOLD, group)))
+            total = sum(1 for g, _ in groups if g == group)
+            lines.append((2, c(BOLD, group) + c(DIM, f"  SSH group: ~/.ssh/config.d/{GROUP_FILES.get(group, '?')}, {total} hosts")))
             for h in hs:
                 p = probes.get(h)
-                lines.append((3, host_line(h, resolved[h], p, use_ssh)))
+                lines.append((3, host_cells(h, h, resolved[h], p, use_ssh)))
                 if p and p["pve"]:
                     for g in p["guests"]:
-                        kind = "CT" if g["kind"] == "ct" else "VM"
-                        state = c(GREEN, "running") if g["state"] == "running" else c(DIM, "stopped")
-                        tag = c(DIM, "%s %4d" % (kind, g["id"]))
-                        text = f"{tag}  {g['name']:<22}  {g['ip'] or '':<24}{state}"
-                        if g.get("alias"):
-                            a = g["alias"]
-                            text = f"{tag}  " + host_line(a, resolved[a], probes.get(a), use_ssh, width=22)
-                        lines.append((4, text))
+                        tag = "%s %4d" % ("CT" if g["kind"] == "ct" else "VM", g["id"])
+                        a = g.get("alias")
+                        if a:
+                            cells = host_cells(g["name"], a, resolved[a], probes.get(a), use_ssh)
+                            cells[0] = c(DIM, tag) + "  " + cells[0]
+                        else:
+                            cells = guest_cells(g)
+                        lines.append((4, cells))
     unrouted = [h for _, h in groups if h not in nested and resolved[h]["dev"] not in {i["name"] for i in ifaces}]
     if unrouted:
         lines.append((1, c(DIM, "not reachable through an active interface")))
         for h in unrouted:
-            lines.append((2, host_line(h, resolved[h], probes.get(h), use_ssh)))
+            lines.append((2, host_cells(h, h, resolved[h], probes.get(h), use_ssh)))
 
     print(tree(lines))
+    if groups:
+        print(c(DIM, "\nbold: in your SSH config (sshz NAME)   dim: only seen on Proxmox"
+                     + (" or in the scan" if "--scan" in opts else "")
+                     + "   ssh ✓ key login works   zsh your shell is there"))
 
     if "--scan" in opts:
         notes = []
@@ -471,7 +519,7 @@ def main(argv):
             lines.append((1, c(BOLD, str(net)) + c(DIM, f"  via {dev}  {len(rows)} found")))
             for a, t, name in rows:
                 mark = status(t) if t is not None else c(YELLOW, "◐ no ping (ARP)")
-                lines.append((2, f"{a:<15}  {mark}  {c(DIM, name)}"))
+                lines.append((2, [a, mark, c(DIM, name)]))
         print("\n".join(tree([(0, "")] + lines).splitlines()[1:]))
     return 0
 
