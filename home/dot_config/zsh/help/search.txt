@@ -1,0 +1,15 @@
+names: search fzf ctrl-r
+fzf - search with the keyboard
+
+KEYS
+  Ctrl+R                 search the command history
+  Ctrl+T                 insert a file path at the cursor
+  Alt+C                  cd into a folder below this one
+
+IN THE LIST
+  type                   filter (fuzzy; 'exact, ^start, end$, !not)
+  ↑ ↓ / Enter            choose
+  Esc                    cancel
+
+SEE ALSO
+  files (z, zi)

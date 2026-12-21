@@ -1,0 +1,41 @@
+names: sshz ssh-host ssh-backup ssh-restore export import backup restore
+sshz - ssh into your servers, straight into your own shell
+
+CONNECT
+  sshz HOST              ssh into HOST; starts your own zsh there if dev remote-shell
+                         set it up, otherwise the server's normal shell (with a hint)
+  sshz -L 8080:localhost:80 HOST   ssh options work as usual
+  ssh HOST               plain ssh stays the server's own shell
+  sshz list              all hosts, grouped by file in ~/.ssh/config.d
+
+MANAGE HOSTS (guided)
+  sshz add [NAME]        new host: name, address, user, port, group, key; then offers
+                         ssh-copy-id, a login test, dev remote-shell and updates the
+                         VS Code Project Manager folder
+  sshz add --scan [NET]  pick the address from a network scan (devices not in your
+                         config, with ping and whether port 22 is open)
+  sshz edit [HOST]       change a host (values prefilled, rename possible)
+  sshz rm [HOST]         remove a host (optionally its host key and server shell)
+  dev ssh-host add --hostname H --user U --group G NAME   same without questions
+
+BACKUP
+  sshz export [PATH]     ~/.ssh/config.d, ~/.ssh/id_* and known_hosts in one file,
+                         encrypted with a passphrase (gpg, AES256, asked twice).
+                         PATH: a file or a folder such as a USB stick; never a git repo
+  sshz import FILE       restore it: shows what is new or replaced, keeps copies of
+                         replaced files, merges known_hosts, fixes permissions
+  dev doctor             warns when hosts or keys changed after the last export
+  Keep the file outside your homelab, the passphrase in Passbolt.
+
+WHERE THINGS ARE
+  ~/.ssh/config.d/GROUP.conf   your hosts (machine data, not in the repo);
+                         a first line "# vscode-group: NAME" names the VS Code folder
+  ~/.ssh/config          managed by chezmoi, includes config.d
+
+EXAMPLES
+  sshz docker
+  sshz add --scan 192.168.100.0/24
+  sshz export /run/media/$USER/STICK
+
+SEE ALSO
+  nettree, remote-shell, cheat

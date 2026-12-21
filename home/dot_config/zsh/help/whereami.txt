@@ -1,0 +1,5 @@
+names: whereami
+whereami - where is this shell running
+
+  whereami               context (host or box name), platform, mise data folder
+  On servers: host, user, system, address and the shell folder.

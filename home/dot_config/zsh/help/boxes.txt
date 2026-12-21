@@ -1,0 +1,26 @@
+names: boxes dev
+dev - boxes, images and setup (host terminal)
+
+EVERY DAY
+  dev enter [BOX]        enter a box (default: dev)
+  dev status             boxes: running? newest image?
+  dev doctor             check everything, read-only, with a fix for each problem
+
+UPDATES
+  dev update BOX         build its image and recreate the box (asks first)
+  dev build IMAGE|all    build images from images/NAME/Containerfile
+  dev recreate BOX       recreate from the newest image (asks; not from inside that box)
+  dev plan / dev apply   what would change / create missing boxes
+  dev prune [KEEP]       remove old image versions
+  dev outdated           check pinned versions for updates
+
+SETUP
+  dev setup [--stage S]  prepare this machine (host userland dotfiles shell terminal
+                         git usb vscode)
+  dev git-profile ...    git identities per folder
+
+RULES
+  Packages for a box go into its Containerfile, not dnf install in the running box.
+
+SEE ALSO
+  dev help (all commands and options), whereami

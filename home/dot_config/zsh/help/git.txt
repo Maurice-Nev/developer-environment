@@ -1,0 +1,21 @@
+names: git g gs gl gd gco
+g, gs, gl, gd, gco - git shortcuts
+
+ALIASES
+  g                      git
+  gs                     git status -sb (short, with branch)
+  gl                     git log --oneline --graph --decorate -20
+  gd                     git diff
+  gco                    git checkout
+
+IDENTITY
+  The name and e-mail come from the folder: each git profile belongs to a projects
+  folder. Outside of them git refuses to commit instead of guessing.
+  dev git-profile list   show profiles (on the workstation)
+  dev git-profile add    add one
+
+DEFAULTS
+  pull rebases, push sets the upstream, fetch prunes, branch main
+
+SEE ALSO
+  man git (the real git manual)

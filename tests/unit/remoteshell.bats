@@ -42,13 +42,17 @@ setup() {
 	run lib remoteshell.sh remoteshell_bundle "$b" "$arch"
 	[ "$status" -eq 0 ]
 	for f in .zshenv .zshrc .p10k.zsh zsh/aliases.zsh zsh/functions.zsh zsh/remote.zsh \
-		zsh/p10k-theme.zsh zsh/p10k-devenv.zsh zsh/banner.ans \
+		zsh/p10k-theme.zsh zsh/p10k-devenv.zsh zsh/banner.ans zsh/help.zsh \
+		zsh/help/files.txt zsh/help/git.txt zsh/help/sshz.txt zsh/help/whereami.txt \
 		plugins/powerlevel10k/powerlevel10k.zsh gitstatus/gitstatusd-linux-$arch \
 		bin/eza bin/fzf bin/zoxide; do
 		[ -e "$b/$f" ] || { echo "missing $f"; return 1; }
 	done
 	# Workstation-only parts stay out.
 	[ ! -e "$b/zsh/project.zsh" ]
+	[ ! -e "$b/zsh/help/projects.txt" ]
+	# server version of sshz help wins over the workstation one
+	grep -q "only work on the workstation" "$b/zsh/help/sshz.txt"
 }
 
 @test "bundle for another architecture skips binaries with warnings" {

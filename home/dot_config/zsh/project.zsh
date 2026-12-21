@@ -2,7 +2,7 @@
 #   p [name]   jump to a project (fzf)
 #   pi         project info: box, git identity, versions, package manager
 #   prep       install what this project needs (runtimes + dependencies), asks first
-#   cheat      list all shortcuts
+#   cheat      list all shortcuts; cheat COMMAND: details (help.zsh)
 # Runtimes a git project asks for but are missing: hint on cd, prompt segment.
 # Python: a .venv in the project (or a parent up to the git root) is activated
 # on cd and deactivated when you leave.
@@ -177,6 +177,7 @@ prep() {
 
 # cheat: all shortcuts in one place.
 cheat() {
+  (( $# )) && { _devenv_help "$1"; return }
   print -P "%BProjects%b"
   print -P "  %F{red}p%f [name]     jump to a project (fzf)"
   print -P "  %F{red}pi%f           what this project is and needs"
@@ -198,6 +199,8 @@ cheat() {
   print -P "  %F{red}sshz export%f [path] / %F{red}import%f file   encrypted backup of keys and server list"
   print -P "%BBoxes%b (host terminal)"
   print -P "  %F{red}dev enter%f [box]   %F{red}dev status%f   %F{red}dev doctor%f   %F{red}dev update%f <box>   %F{red}dev help%f"
+  (( $+functions[_devenv_help_footer] )) && _devenv_help_footer
+  return 0
 }
 
 # p: jump to a project, then a short look at what it needs.

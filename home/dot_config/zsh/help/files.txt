@@ -1,0 +1,20 @@
+names: files ls ll la lt tree z zi mkcd .. ...
+ls, lt, z - files and folders
+
+LISTING (eza)
+  ls                     icons, folders first
+  ll                     long list with git status per file
+  la                     same, with hidden files
+  lt [DEPTH] [DIR]       tree, 2 levels by default, without what .gitignore excludes:
+                         lt, lt 3, lt src, lt 4 src
+  ls --tree              full tree (eza)
+  command ls             the plain GNU ls (eza flags differ a bit, e.g. -h)
+
+MOVING
+  z NAME                 jump to a folder you visited before (zoxide), e.g. z dev
+  zi                     pick from those folders with fzf
+  mkcd DIR               create a folder and cd into it
+  .. / ...               one / two levels up
+
+SEE ALSO
+  search (Ctrl+R, Ctrl+T, Alt+C)

@@ -19,6 +19,7 @@ whereami() {
 
 # cheat: shortcuts available in this shell.
 cheat() {
+  (( $# )) && { _devenv_help "$1"; return }
   print -P "%BFiles%b"
   print -P "  %F{red}ls --tree%f / %F{red}lt%f [depth] [dir]   tree;  %F{red}ll%f, %F{red}la%f lists;  %F{red}mkcd%f dir  create + enter"
   print -P "  %F{red}z%f dir       jump to a directory you visited (zoxide);  %F{red}..%f  %F{red}...%f  up"
@@ -31,4 +32,6 @@ cheat() {
   print -P "  %F{red}sshz%f host  ssh on to another server, into this shell there"
   print -P "  local additions: ${DEVENV_SHELL_DIR/#$HOME/~}/zshrc.local (kept on updates)"
   print -P "  %F{244}the workstation's p, pi, prep, mise and dev are not available here%f"
+  (( $+functions[_devenv_help_footer] )) && _devenv_help_footer
+  return 0
 }

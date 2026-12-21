@@ -1,0 +1,30 @@
+names: nettree net
+nettree - your network as a tree (also: dev net)
+
+USAGE
+  nettree                this machine, its active interfaces (Wi-Fi, LAN, VPN, where
+                         internet traffic goes), below each the SSH hosts reached
+                         through it, with ping, key login (ssh ✓/✗), your shell (zsh)
+                         and OS; on Proxmox hosts all VMs and containers
+  nettree --scan         also look for devices that are not in your SSH config: ping
+                         the networks this machine is in and those of your hosts
+                         (big ones: the /24 around your address), plus the ARP table
+  nettree --scan NET[,NET]   exactly these networks, e.g. 192.168.68.0/22
+                         (at most 4096 addresses each)
+  nettree --no-ssh       ping only: faster, no logins
+  nettree --all          also interfaces that are down (docker0, virbr0, ...)
+
+MARKS
+  ● 21 ms                answers ping
+  ○ offline              no answer
+  ◐ no ping (ARP)        seen on the local network, but blocks ping (often Windows)
+  ssh ✓ / ssh ✗          key login works / does not (yet)
+  zsh                    your shell is installed there (dev remote-shell)
+
+NOTES
+  Read-only: nothing is changed anywhere. About 3-4 s, with --scan 10-20 s.
+  Over a VPN there is no ARP, only ping counts.
+  In networks that are not yours, ask before scanning.
+
+SEE ALSO
+  sshz (sshz add --scan picks a device from the same scan)

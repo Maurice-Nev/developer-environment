@@ -1,0 +1,9 @@
+names: sshz
+sshz - ssh on to another server, into your shell there
+
+  sshz HOST              ssh to HOST and start your shell there if it is installed
+                         (dev remote-shell on the workstation), otherwise the
+                         server's normal shell
+  ssh HOST               plain ssh, the server's own shell
+
+  Adding hosts, sshz list, export and import only work on the workstation.

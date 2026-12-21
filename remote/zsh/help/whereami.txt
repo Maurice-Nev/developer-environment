@@ -1,0 +1,4 @@
+names: whereami
+whereami - which server is this
+
+  whereami               host, user, system, address, and the folder of this shell

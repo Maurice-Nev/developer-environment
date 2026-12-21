@@ -37,7 +37,10 @@ Danach von Hand:
 
 ## Täglich
 
-- **Übersicht aller Befehle:** `cheat`.
+- **Übersicht aller Befehle:** `cheat`. Ausführlich zu einem Befehl: `cheat sshz`, `cheat lt`,
+  `cheat p` (Tab ergänzt die Themen); `man <befehl>` zeigt dasselbe für eigene Befehle ohne echte
+  Handbuchseite. Die Texte liegen als Dateien in `home/dot_config/zsh/help/` (erste Zeile
+  `names: thema alias…`), Server-Varianten in `remote/zsh/help/`.
 - **Projekt öffnen:** `p` (Auswahl mit fzf, `p name` filtert), dann `pi` (Box, Git-Identität,
   Versionen, Abhängigkeiten) und `prep` (installiert fehlende Runtimes und Abhängigkeiten,
   fragt vorher). Verlangt ein Git-Projekt eine Version, die fehlt (`.nvmrc`, `mise.toml` …

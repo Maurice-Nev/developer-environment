@@ -10,7 +10,10 @@ source "$DEVENV_ROOT/lib/common.sh"
 REMOTESHELL_SRC="$DEVENV_ROOT/remote"
 REMOTESHELL_PLUGINS=(powerlevel10k zsh-autosuggestions zsh-syntax-highlighting)
 # Workstation files that go into the bundle (paths below home/dot_config/zsh).
-REMOTESHELL_ZSH_FILES=(aliases.zsh functions.zsh p10k-theme.zsh p10k-devenv.zsh banner.ans)
+REMOTESHELL_ZSH_FILES=(aliases.zsh functions.zsh help.zsh p10k-theme.zsh p10k-devenv.zsh banner.ans)
+# Help topics (cheat COMMAND) that also fit a server; remote/zsh/help adds
+# server versions (and overrides same-named ones).
+REMOTESHELL_HELP=(files git search)
 # Static, pinned tools from ~/.local/bin (host/versions.env) for ls/lt, Ctrl+R
 # and z. Only shipped when the server has this machine's architecture.
 REMOTESHELL_TOOLS=(eza fzf zoxide)
@@ -51,6 +54,11 @@ remoteshell_bundle() {
 		cp "$DEVENV_ROOT/home/dot_config/zsh/$f" "$dest/zsh/"
 	done
 	cp "$REMOTESHELL_SRC/zsh/remote.zsh" "$dest/zsh/"
+	mkdir -p "$dest/zsh/help"
+	for f in "${REMOTESHELL_HELP[@]}"; do
+		cp "$DEVENV_ROOT/home/dot_config/zsh/help/$f.txt" "$dest/zsh/help/"
+	done
+	cp "$REMOTESHELL_SRC"/zsh/help/*.txt "$dest/zsh/help/"
 	for p in "${REMOTESHELL_PLUGINS[@]}"; do
 		[[ -d "$plugins/$p" ]] || die "plugin '$p' missing in $plugins (run: chezmoi apply)"
 		cp -a "$plugins/$p" "$dest/plugins/"

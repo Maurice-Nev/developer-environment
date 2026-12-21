@@ -1,0 +1,20 @@
+names: mise mcurrent minstall mupgrade mdoctor
+mise - runtime versions (node, python, ...)
+
+ALIASES
+  mcurrent               active versions in this directory
+  minstall               install the versions this project asks for
+  mupgrade               upgrade, interactively
+  mdoctor                mise doctor
+
+COMMON
+  mise use node@20       pin a version for this project (writes mise.toml)
+  mise use -g node@24    change the global default
+  mise ls                what is installed
+
+NOTES
+  Nothing installs on its own: missing versions are only reported (prompt, cd hint).
+  prep installs runtimes and dependencies of a project in one go.
+
+SEE ALSO
+  projects (p, pi, prep)

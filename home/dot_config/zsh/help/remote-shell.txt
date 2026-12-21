@@ -1,0 +1,26 @@
+names: remote-shell
+dev remote-shell - your prompt, aliases and tools on SSH hosts
+
+USAGE
+  dev remote-shell HOST...        install or update your shell on these hosts
+  dev remote-shell --remove HOST  take it away again
+
+WHAT IT DOES
+  1. installs zsh if missing (apt-get; asks first, sudo unless you are root)
+  2. copies your config, plugins, gitstatusd and eza/fzf/zoxide into
+     ~/.local/share/devenv-shell-<you> on the host
+  3. sets a VS Code terminal profile there (machine settings), so VS Code
+     terminals on that host start your shell; sshz HOST uses it too
+  The server's own shell and other users stay untouched.
+
+UPDATE
+  dev remote-shell docker jellyfin proxy     same command again
+  Config, plugins and tools are replaced; history, cache and zshrc.local stay.
+  In VS Code close the old terminals (trash icon) and open new ones (+):
+  restored terminals keep the shell they had.
+
+LOCAL ADDITIONS
+  ~/.local/share/devenv-shell-<you>/zshrc.local on the host (kept on updates)
+
+SEE ALSO
+  sshz, cheat (on the server: the server version)
