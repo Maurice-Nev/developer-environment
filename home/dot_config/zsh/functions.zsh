@@ -13,7 +13,8 @@ mkcd() { mkdir -p -- "$1" && cd -- "$1"; }
 # title, stays short. Spelled out when that block does not apply (on a
 # server, or with another owner name).
 sshz() {
-  (( $# )) || { print -u2 "usage: sshz [ssh options] HOST"; return 1 }
+  (( $# )) || { print -u2 "usage: sshz [ssh options] HOST | sshz --list"; return 1 }
+  [[ $1 == (-l|--list) ]] && { _sshz_list; return }
   if [[ $DEVENV_CONTEXT != remote && -z $DEVENV_REMOTE_SHELL_OWNER ]]; then
     ssh -P devenv "$@"
     return
@@ -31,6 +32,34 @@ sshz() {
     fi
     echo 'sshz: no devenv shell here (dev remote-shell <host>), using the default shell' >&2
     exec \"\${SHELL:-/bin/sh}\" -l"
+}
+# _sshz_list: hosts from ~/.ssh/config and its config.d files, grouped by
+# file, with user@address as ssh resolves them (ssh -G, no connection).
+_sshz_list() {
+  local f line h name info user addr
+  local -a files hosts
+  local -A seen
+  files=(~/.ssh/config(N) ~/.ssh/config.d/*.conf(N))
+  for f in $files; do
+    hosts=()
+    for line in "${(@f)$(<$f)}"; do
+      [[ $line =~ '^[[:space:]]*[Hh][Oo][Ss][Tt][[:space:]]+([^#]*)' ]] || continue
+      for h in ${=match[1]}; do
+        [[ $h == *[*?!]* || -n ${seen[$h]} ]] && continue
+        seen[$h]=1; hosts+=($h)
+      done
+    done
+    (( $#hosts )) || continue
+    name=${f:t}; [[ $f == */config ]] && name=config
+    print -P "%B${name%.conf}%b"
+    for h in $hosts; do
+      info=$(ssh -G "$h" 2>/dev/null)
+      user=${${(M)${(f)info}:#user *}#user }
+      addr=${${(M)${(f)info}:#hostname *}#hostname }
+      print -P "  %F{red}${(r:12:)h}%f ${user}@${addr}"
+    done
+  done
+  (( $#seen )) || print "no hosts in ~/.ssh/config or ~/.ssh/config.d/*.conf"
 }
 (( $+functions[compdef] )) && compdef sshz=ssh
 

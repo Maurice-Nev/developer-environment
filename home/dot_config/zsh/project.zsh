@@ -191,7 +191,7 @@ cheat() {
   print -P "%BGit%b"
   print -P "  %F{red}gs%f status  %F{red}gl%f log  %F{red}gd%f diff  %F{red}gco%f checkout   identity comes from the folder"
   print -P "%BServers%b"
-  print -P "  %F{red}sshz%f host    ssh into your own shell there (set up with dev remote-shell host)"
+  print -P "  %F{red}sshz%f host    ssh into your own shell there (set up with dev remote-shell host);  %F{red}sshz --list%f  all hosts"
   print -P "%BBoxes%b (host terminal)"
   print -P "  %F{red}dev enter%f [box]   %F{red}dev status%f   %F{red}dev doctor%f   %F{red}dev update%f <box>   %F{red}dev help%f"
 }

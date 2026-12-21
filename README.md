@@ -80,7 +80,7 @@ Außerhalb von Git-Projekten und für globale Standardversionen bleibt es still.
   also gehen `ls --tree`, `lt`, `z` und Strg+R. `cheat` zeigt dort die Server-Variante
   (`remote/zsh/remote.zsh`); `p`, `pi`, `prep`, mise und `dev` gibt es dort nicht.
   Erneut aufrufen aktualisiert (History bleibt), `--remove` entfernt Ordner und Profil.
-  Im normalen Terminal: `sshz <host>` geht per SSH direkt in diese Shell (ohne sie: Hinweis,
+  Im normalen Terminal: `sshz <host>` geht per SSH direkt in diese Shell, `sshz --list` zeigt alle Hosts aus der SSH-Config (ohne sie: Hinweis,
   dann die normale Shell des Servers).
   Fehlt zsh, wird es per `sudo apt-get` installiert (fragt vorher).
 
