@@ -28,7 +28,7 @@ sshz() {
   # Runs in the server's login shell (sh syntax).
   ssh -t "$@" "d=\"\$HOME/.local/share/$dir\"
     if [ -r \"\$d/.zshrc\" ] && command -v zsh >/dev/null 2>&1; then
-      ZDOTDIR=\"\$d\" exec zsh -i
+      DEVENV_BANNER_SHOWN=1 ZDOTDIR=\"\$d\" exec zsh -i
     fi
     echo 'sshz: no devenv shell here (dev remote-shell <host>), using the default shell' >&2
     exec \"\${SHELL:-/bin/sh}\" -l"

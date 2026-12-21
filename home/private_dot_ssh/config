@@ -14,4 +14,4 @@ Host *
 # carry the tag and are not affected.
 Match tagged devenv
 	RequestTTY yes
-	RemoteCommand d="$HOME/.local/share/devenv-shell-%u"; if [ -r "$d/.zshrc" ] && command -v zsh >/dev/null 2>&1; then ZDOTDIR="$d" exec zsh -i; fi; echo "sshz: no devenv shell here (dev remote-shell <host>), using the default shell" >&2; exec "${SHELL:-/bin/sh}" -l
+	RemoteCommand d="$HOME/.local/share/devenv-shell-%u"; if [ -r "$d/.zshrc" ] && command -v zsh >/dev/null 2>&1; then DEVENV_BANNER_SHOWN=1 ZDOTDIR="$d" exec zsh -i; fi; echo "sshz: no devenv shell here (dev remote-shell <host>), using the default shell" >&2; exec "${SHELL:-/bin/sh}" -l

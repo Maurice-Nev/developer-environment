@@ -80,7 +80,12 @@ Außerhalb von Git-Projekten und für globale Standardversionen bleibt es still.
   also gehen `ls --tree`, `lt`, `z` und Strg+R. `cheat` zeigt dort die Server-Variante
   (`remote/zsh/remote.zsh`); `p`, `pi`, `prep`, mise und `dev` gibt es dort nicht.
   Erneut aufrufen aktualisiert (History bleibt), `--remove` entfernt Ordner und Profil.
-  Im normalen Terminal: `sshz <host>` geht per SSH direkt in diese Shell, `sshz --list` zeigt alle Hosts aus der SSH-Config (ohne sie: Hinweis,
+  Im normalen Terminal: `sshz <host>` geht per SSH direkt in diese Shell, `sshz --list` zeigt alle Hosts aus der SSH-Config. Das Banner kommt dabei nur lokal.
+- Server-Ordner in VS Code: Steht in einer Datei `~/.ssh/config.d/<name>.conf` die Zeile
+  `# vscode-group: Server-Felix`, legt `dev setup --stage vscode` in Project Manager (Seitenleiste)
+  eine Gruppe mit allen Hosts der Datei an; ein Klick öffnet den Host per SSH im Home-Ordner.
+  Einmalig in der Project-Manager-Ansicht „View as Tags“ wählen. Eigene Einträge bleiben,
+  verschwundene Hosts werden entfernt. Umzug: `config.d` und Keys mitnehmen, Stufe laufen lassen (ohne sie: Hinweis,
   dann die normale Shell des Servers).
   Fehlt zsh, wird es per `sudo apt-get` installiert (fragt vorher).
 

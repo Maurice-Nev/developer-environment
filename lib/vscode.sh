@@ -151,12 +151,70 @@ vscode_desktop_flags() {
 	fi
 }
 
+# _ssh_conf_hosts FILE: concrete host names of the Host lines in FILE
+# (patterns with * ? ! are skipped), each once, in file order.
+_ssh_conf_hosts() {
+	awk 'tolower($1) == "host" {
+		for (i = 2; i <= NF; i++) {
+			if ($i ~ /^#/) break
+			if ($i ~ /[*?!]/ || seen[$i]++) continue
+			print $i
+		}
+	}' "$1"
+}
+
+# vscode_ssh_hosts_tsv: "group<TAB>host<TAB>home" for every host in an ssh
+# config.d file that has a "# vscode-group: NAME" line. Home is /root for
+# root, else /home/<user> (user as ssh resolves it; no connection).
+vscode_ssh_hosts_tsv() {
+	local dir="${DEVENV_SSH_CONFIG_D:-$HOME/.ssh/config.d}" f group host user
+	for f in "$dir"/*.conf; do
+		[[ -f "$f" ]] || continue
+		group="$(sed -n 's/^#[[:space:]]*vscode-group:[[:space:]]*//p' "$f" | head -n1 | sed 's/[[:space:]]*$//')"
+		[[ -n "$group" ]] || continue
+		while IFS= read -r host; do
+			user="$(ssh -n -G "$host" 2>/dev/null | sed -n 's/^user //p' | head -n1)"
+			[[ -n "$user" ]] || continue
+			if [[ "$user" == root ]]; then
+				printf '%s\t%s\t/root\n' "$group" "$host"
+			else
+				printf '%s\t%s\t/home/%s\n' "$group" "$host" "$user"
+			fi
+		done < <(_ssh_conf_hosts "$f")
+	done
+}
+
+# Project Manager (alefragnani.project-manager): one tag group per ssh
+# config.d file that has "# vscode-group: NAME", one entry per host that
+# opens it over SSH. Your own entries in projects.json stay untouched.
+vscode_ssh_projects() {
+	local file="${XDG_CONFIG_HOME:-$HOME/.config}/Code/User/globalStorage/alefragnani.project-manager/projects.json"
+	local state="$DEVENV_STATE_DIR/vscode-ssh-projects.txt" tsv out
+	log_step "VS Code: SSH hosts in Project Manager (# vscode-group: in ~/.ssh/config.d/*.conf)"
+	tsv="$(vscode_ssh_hosts_tsv)"
+	if [[ -z "$tsv" && ! -s "$state" ]]; then
+		log_skip "no ssh config.d file with a vscode-group line"
+		return 0
+	fi
+	if is_dry_run; then
+		log_info "[dry-run] would write $(grep -c . <<<"$tsv") hosts to $file"
+		return 0
+	fi
+	if out="$(python3 "$DEVENV_ROOT/lib/vscode-ssh-projects.py" "$file" "$state" <<<"$tsv")"; then
+		log_ok "$out"
+	else
+		log_warn "could not update $file"
+	fi
+	return 0
+}
+
 vscode_stage() {
 	vscode_hide_host_install
 	vscode_desktop_flags
 	vscode_attach_configs
 	vscode_local_extensions
 	vscode_remote_extensions
+	vscode_ssh_projects
 }
 
 vscode_local_extensions() {

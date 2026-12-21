@@ -149,5 +149,7 @@ vscode:
     - ms-vscode.remote-explorer
     - ms-vscode-remote.remote-ssh
     - ms-vscode-remote.remote-ssh-edit
+    # Sidebar with groups: SSH hosts per ~/.ssh/config.d file (vscode stage).
+    - alefragnani.project-manager
     - pkief.material-icon-theme
     - s-nlf-fh.glassit
