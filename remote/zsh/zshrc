@@ -64,6 +64,17 @@ zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
 (( $+commands[fzf] )) && source <(fzf --zsh 2>/dev/null)
 (( $+commands[zoxide] )) && eval "$(zoxide init zsh)"
 
+# ---------------------------------------------------------------- window title
+# user@host: dir at the prompt, host: command while one runs. Without it the
+# local terminal keeps showing the whole ssh command line as title.
+autoload -Uz add-zsh-hook
+_devenv_title_precmd() { print -Pn -- '\e]0;%n@%m: %~\a' }
+_devenv_title_preexec() { print -Pn -- '\e]0;%m: '; print -rn -- "${1[1,60]//[[:cntrl:]]/ }"; print -n -- '\a' }
+if [[ $TERM != (dumb|linux) ]]; then
+  add-zsh-hook precmd _devenv_title_precmd
+  add-zsh-hook preexec _devenv_title_preexec
+fi
+
 # ---------------------------------------------------------------- own config
 for _devenv_rc in "$_devenv_dir"/zsh/{aliases,functions,remote}.zsh "$_devenv_dir/zshrc.local"; do
   [[ -r $_devenv_rc ]] && source "$_devenv_rc"
