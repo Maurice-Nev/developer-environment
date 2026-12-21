@@ -107,8 +107,10 @@ remoteshell_install() {
 	if [[ "$(_rs_get zsh "$info")" == yes ]]; then
 		log_ok "zsh is installed"
 	elif [[ "$(_rs_get apt "$info")" == yes ]]; then
-		confirm "install zsh on $host (sudo apt-get, may ask for the sudo password)?" || die "zsh is needed"
-		run ssh -t "$host" 'sudo apt-get update -qq && sudo apt-get install -y zsh' || die "$host: installing zsh failed"
+		confirm "install zsh on $host (apt-get; as non-root with sudo, may ask for the password)?" || die "zsh is needed"
+		# root (e.g. Proxmox Backup Server) often has no sudo.
+		run ssh -t "$host" 'if [ "$(id -u)" -eq 0 ]; then s=; else s=sudo; fi
+			$s apt-get update -qq && $s apt-get install -y zsh' || die "$host: installing zsh failed"
 	else
 		die "$host: zsh missing and no apt-get; install zsh there first"
 	fi
