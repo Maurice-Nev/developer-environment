@@ -41,6 +41,11 @@ Danach von Hand:
   `cheat p` (Tab ergänzt die Themen); `man <befehl>` zeigt dasselbe für eigene Befehle ohne echte
   Handbuchseite. Die Texte liegen als Dateien in `home/dot_config/zsh/help/` (erste Zeile
   `names: thema alias…`), Server-Varianten in `remote/zsh/help/`.
+- Eigene VS-Code-Extensions liegen in `vscode/extensions/<name>/` (ohne Build-Schritt, nur
+  `package.json` + JS). Die Stufe `vscode` packt sie mit `lib/vscode-vsix.py` zu einer `.vsix` und
+  installiert sie, wenn die Version abweicht (Version in `package.json` erhöhen). Bisher:
+  `devenv-tools`, ein Button „Open in Current Window“ neben „Open in New Window“ im Project
+  Manager (Klick auf den Namen macht dasselbe).
 - **Projekt öffnen:** `p` (Auswahl mit fzf, `p name` filtert), dann `pi` (Box, Git-Identität,
   Versionen, Abhängigkeiten) und `prep` (installiert fehlende Runtimes und Abhängigkeiten,
   fragt vorher). Verlangt ein Git-Projekt eine Version, die fehlt (`.nvmrc`, `mise.toml` …

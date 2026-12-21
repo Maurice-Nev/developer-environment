@@ -1,0 +1,35 @@
+{
+  "name": "devenv-tools",
+  "displayName": "devenv tools",
+  "description": "Small additions for the developer-environment setup: open a Project Manager entry in the current window.",
+  "version": "0.1.0",
+  "publisher": "devenv",
+  "license": "MIT",
+  "engines": { "vscode": "^1.90.0" },
+  "extensionKind": ["ui"],
+  "categories": ["Other"],
+  "main": "./extension.js",
+  "activationEvents": ["onCommand:devenv.projectManager.openHere"],
+  "extensionDependencies": ["alefragnani.project-manager"],
+  "contributes": {
+    "commands": [
+      {
+        "command": "devenv.projectManager.openHere",
+        "title": "Open in Current Window",
+        "icon": "$(arrow-right)"
+      }
+    ],
+    "menus": {
+      "view/item/context": [
+        {
+          "command": "devenv.projectManager.openHere",
+          "when": "view =~ /projectsExplorer(Favorites|VSCode|Git|SVN|Any|Mercurial)/ && viewItem == ProjectNodeKind",
+          "group": "inline"
+        }
+      ],
+      "commandPalette": [
+        { "command": "devenv.projectManager.openHere", "when": "false" }
+      ]
+    }
+  }
+}

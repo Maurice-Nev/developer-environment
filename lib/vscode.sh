@@ -218,8 +218,40 @@ vscode_stage() {
 	vscode_desktop_flags
 	vscode_attach_configs
 	vscode_local_extensions
+	vscode_own_extensions
 	vscode_remote_extensions
 	vscode_ssh_projects
+}
+
+# vscode_own_extensions: the extensions in vscode/extensions/ of this repo
+# (packed to .vsix here, installed into the central VS Code when the
+# installed version differs).
+vscode_own_extensions() {
+	log_step "VS Code: own extensions (vscode/extensions)"
+	local dir id installed vsix
+	if ! has python3; then
+		log_skip "python3 missing: not packed"
+		return 0
+	fi
+	if ! installed="$(_vscode_cli --list-extensions --show-versions 2>/dev/null)"; then
+		log_skip "no VS Code yet"
+		return 0
+	fi
+	for dir in "$DEVENV_ROOT"/vscode/extensions/*/; do
+		[[ -f "$dir/package.json" ]] || continue
+		mkdir -p "$DEVENV_STATE_DIR/vsix"
+		vsix="$DEVENV_STATE_DIR/vsix/$(basename "$dir").vsix"
+		id="$(python3 "$DEVENV_ROOT/lib/vscode-vsix.py" "$dir" "$vsix")" || {
+			log_warn "$(basename "$dir"): packing failed"
+			continue
+		}
+		if grep -qixF -- "$id" <<<"$installed"; then
+			log_skip "$id"
+		else
+			run _vscode_cli --install-extension "$vsix" --force >/dev/null && log_ok "$id installed (reload VS Code windows)"
+		fi
+	done
+	return 0
 }
 
 vscode_local_extensions() {

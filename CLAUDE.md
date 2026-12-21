@@ -25,6 +25,7 @@ Neuer Linux-Rechner → `git clone` → `./bootstrap.sh`. Danach ist alles wie a
 - `bootstrap.sh` → `bin/dev setup` (Stufen: host, userland, dotfiles, shell, terminal, git, usb, vscode)
 - `lib/` (common, dotfiles, gitprofiles, boxes, vscode, usb, doctor, terminal, outdated, remoteshell), `remote/` (Shell für SSH-Hosts), `host/` (Adapter atomic/dnf/apt/pacman, userland.sh, versions.env)
 - `home/` = chezmoi-Source (`.chezmoiroot`); Daten in `home/.chezmoidata/` (z. B. `vscode.yaml`: Settings und Extensions)
+- `vscode/extensions/<name>/` eigene VS-Code-Extensions (Stufe `vscode` packt per `lib/vscode-vsix.py` und installiert bei neuer Version; `devenv-tools`: Button „Open in Current Window“ im Project Manager)
 - `images/<name>/Containerfile` und `images/<name>/extensions.txt`, `boxes/distrobox.ini`
 - `tests/unit/*.bats` (bats, Fake-Engine), `tests/hosts/run.sh`, `Makefile`
 
