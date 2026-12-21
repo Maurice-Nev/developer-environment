@@ -13,8 +13,15 @@ mkcd() { mkdir -p -- "$1" && cd -- "$1"; }
 # title, stays short. Spelled out when that block does not apply (on a
 # server, or with another owner name).
 sshz() {
-  (( $# )) || { print -u2 "usage: sshz [ssh options] HOST | sshz --list"; return 1 }
-  [[ $1 == (-l|--list) ]] && { _sshz_list; return }
+  (( $# )) || { print -u2 "usage: sshz [ssh options] HOST | sshz add|edit|rm [HOST] | sshz list"; return 1 }
+  case $1 in
+    (-l|--list|list) _sshz_list; return ;;
+    # Guided editing of ~/.ssh/config.d (dev ssh-host in the devenv repo).
+    (add|edit|rm|remove|delete)
+      (( $+commands[dev] )) || { print -u2 "sshz $1: only on the workstation (needs dev)"; return 1 }
+      if [[ $1 == (rm|remove|delete) ]]; then shift; dev ssh-host remove "$@"; else dev ssh-host "$@"; fi
+      return ;;
+  esac
   if [[ $DEVENV_CONTEXT != remote && -z $DEVENV_REMOTE_SHELL_OWNER ]]; then
     ssh -P devenv "$@"
     return

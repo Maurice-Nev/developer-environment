@@ -80,7 +80,14 @@ Außerhalb von Git-Projekten und für globale Standardversionen bleibt es still.
   also gehen `ls --tree`, `lt`, `z` und Strg+R. `cheat` zeigt dort die Server-Variante
   (`remote/zsh/remote.zsh`); `p`, `pi`, `prep`, mise und `dev` gibt es dort nicht.
   Erneut aufrufen aktualisiert (History bleibt), `--remove` entfernt Ordner und Profil.
-  Im normalen Terminal: `sshz <host>` geht per SSH direkt in diese Shell, `sshz --list` zeigt alle Hosts aus der SSH-Config. Das Banner kommt dabei nur lokal.
+  Im normalen Terminal: `sshz <host>` geht per SSH direkt in diese Shell, `sshz list` zeigt alle Hosts aus der SSH-Config. Das Banner kommt dabei nur lokal.
+- Server verwalten: `sshz add` führt durch einen neuen Host (Name, Adresse, Benutzer, Port,
+  Gruppe, Key), bietet danach `ssh-copy-id`, einen Login-Test und `dev remote-shell` an und
+  aktualisiert den VS-Code-Ordner. `sshz edit [host]` (Werte vorausgefüllt, Umbenennen möglich,
+  fremde Optionen bleiben) und `sshz rm [host]` (auf Wunsch auch Host-Key und Server-Shell).
+  Dahinter steckt `dev ssh-host add|edit|remove`, auch mit Flags ohne Rückfragen
+  (`--hostname`, `--user`, `--port`, `--key`, `--group`). Jede Gruppe ist eine Datei
+  `~/.ssh/config.d/<gruppe>.conf`
 - Server-Ordner in VS Code: Steht in einer Datei `~/.ssh/config.d/<name>.conf` die Zeile
   `# vscode-group: Server-Felix`, legt `dev setup --stage vscode` in Project Manager (Seitenleiste)
   eine Gruppe mit allen Hosts der Datei an; ein Klick öffnet den Host per SSH im Home-Ordner.

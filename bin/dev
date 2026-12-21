@@ -29,6 +29,8 @@ Commands:
   git-profile list       show git profiles (identity per projects folder)
   git-profile add [NAME] [--dir D] [--name N] [--email E] [--host H] [--ssh-key K] [--default]
   git-profile remove NAME
+  ssh-host add|edit|remove [NAME]
+                         guided editing of SSH hosts in ~/.ssh/config.d (also: sshz add|edit|rm)
   remote-shell [--remove] HOST...
                          own zsh in VS Code terminals on SSH hosts (folder + VS Code profile there)
   help                   show this help
@@ -152,6 +154,11 @@ main() {
 		# shellcheck source=../lib/outdated.sh
 		source "$DEVENV_ROOT/lib/outdated.sh"
 		outdated_run
+		;;
+	ssh-host)
+		# shellcheck source=../lib/sshhosts.sh
+		source "$DEVENV_ROOT/lib/sshhosts.sh"
+		sshhost_cmd "$@"
 		;;
 	remote-shell)
 		# shellcheck source=../lib/remoteshell.sh
