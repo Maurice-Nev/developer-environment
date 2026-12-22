@@ -7,6 +7,11 @@ STATUS (read-only)
                          pending apt updates (security ones in red); below, "Needs
                          attention" lists full disks, security updates, reboots
   labstatus GROUP|HOST   only these, e.g. labstatus Server-Felix, labstatus docker
+  labstatus --watch [S]  live view, redrawn every S seconds (default 5, Ctrl+C ends):
+                         ↑↓ next to cpu/ram when they moved since the last round,
+                         hosts going down or coming back are listed with the time.
+                         One SSH connection per host stays open; apt is asked
+                         every 5 minutes only
   Colors: yellow from 80% disk/RAM or 80% load, red from 90% / 150%.
   Updates count what apt knew at its last list refresh.
 

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """dev lab: the SSH hosts from ~/.ssh/config.d as a homelab.
 
-usage: lab.py status [TARGET]            uptime, load, RAM, disks, updates, reboot
+usage: lab.py status [TARGET] [--watch [SEC]]
+                                         uptime, load, RAM, disks, updates, reboot;
+                                         --watch: live view (default every 5 s)
        lab.py run [-y] [--timeout S] TARGET COMMAND
                                          run COMMAND on hosts in parallel (asks first)
        lab.py certs [list|add HOST[:PORT]|rm HOST[:PORT]]
@@ -62,9 +64,10 @@ def resolve_targets(spec):
     return picked
 
 
-def ssh(host, script, timeout=30):
+def ssh(host, script, timeout=30, extra=()):
     try:
-        p = subprocess.run(["ssh", "-n", *SSH_OPTS, host, script], capture_output=True, text=True, timeout=timeout)
+        p = subprocess.run(["ssh", "-n", *SSH_OPTS, *extra, host, script],
+                           capture_output=True, text=True, timeout=timeout)
         return p.returncode, p.stdout, p.stderr
     except subprocess.TimeoutExpired:
         return 124, "", "timeout"
@@ -83,13 +86,17 @@ def table(rows, header=None):
 
 # ---------------------------------------------------------------- status
 
-STATUS = r"""
+STATUS_FAST = r"""
 echo "up=$(cut -d. -f1 /proc/uptime)"
 echo "load=$(cut -d' ' -f1 /proc/loadavg)"
 echo "cpus=$(nproc 2>/dev/null || grep -c ^processor /proc/cpuinfo)"
 awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} END{print "mem=" t " " a}' /proc/meminfo
 df -P -x tmpfs -x devtmpfs -x overlay -x squashfs -x efivarfs 2>/dev/null |
   awk 'NR>1 {gsub("%","",$5); print "disk=" $5 " " $4 " " $6}'
+"""
+
+# apt list takes a moment: in --watch it runs only every SLOW_EVERY seconds.
+STATUS_SLOW = r"""
 if command -v apt >/dev/null 2>&1; then
   l=$(apt list --upgradable 2>/dev/null | grep -c upgradable)
   sec=$(apt list --upgradable 2>/dev/null | grep -c -- '-security')
@@ -99,6 +106,8 @@ fi
 [ -f /var/run/reboot-required ] && echo reboot=yes
 exit 0
 """
+STATUS = STATUS_FAST + STATUS_SLOW
+SLOW_EVERY = 300
 
 
 def human_uptime(sec):
@@ -142,12 +151,102 @@ def gib(kib):
 
 
 def cmd_status(args):
-    targets = resolve_targets(args[0] if args else "all")
+    interval, rest = None, []
+    while args:
+        a = args.pop(0)
+        if a in ("-w", "--watch"):
+            interval = 5
+            if args and args[0].isdigit():
+                interval = max(2, int(args.pop(0)))
+        else:
+            rest.append(a)
+    targets = resolve_targets(rest[0] if rest else "all")
+    if interval:
+        return watch_status(targets, interval)
     with ThreadPoolExecutor(16) as pool:
         results = list(pool.map(lambda gh: ssh(gh[1], STATUS), targets))
+    print(render_status(targets, results))
+    print(c(DIM, "\nread-only. cpu load: 1-minute load average per core. updates: as of apt's last list refresh"))
+    return 0
+
+
+def arrow(now, before, step):
+    """Trend marker for --watch: up/down when the value moved by step or more."""
+    if before is None or abs(now - before) < step:
+        return ""
+    return c(YELLOW, "↑") if now > before else c(GREEN, "↓")
+
+
+def watch_status(targets, interval):
+    """Redraw the status every interval seconds. One SSH connection per host
+    stays open (ControlMaster), so the servers see one login, not one per
+    round. apt is asked every SLOW_EVERY seconds; in between its last answer
+    is reused."""
+    sockdir = tempfile.mkdtemp(prefix="devenv-labwatch-")
+    extra = ("-o", "ControlMaster=auto", "-o", f"ControlPath={sockdir}/%C",
+             "-o", "ControlPersist=120")
+    slow_cache, slow_at, prev, reach_change = {}, 0.0, {}, {}
+
+    def probe(host, full):
+        code, out, err = ssh(host, STATUS if full else STATUS_FAST + "exit 0\n", extra=extra)
+        if code == 0 or out:
+            if full:
+                slow_cache[host] = "\n".join(l for l in out.splitlines()
+                                             if l.startswith(("updates=", "reboot=")))
+            elif host in slow_cache:
+                out = out + "\n" + slow_cache[host]
+        return code, out, err
+
+    try:
+        while True:
+            full = time.time() - slow_at >= SLOW_EVERY
+            with ThreadPoolExecutor(16) as pool:
+                results = list(pool.map(lambda gh: probe(gh[1], full), targets))
+            if full:
+                slow_at = time.time()
+            trends = {}
+            for (_, host), (code, out, _) in zip(targets, results):
+                up = code == 0 or bool(out)
+                st = parse_status(out) if up else {}
+                load = st.get("load", 0) / st.get("cpus", 1) * 100 if up else None
+                total, avail = st.get("mem", (0, 0))
+                mem = 100 - (avail * 100 // total) if total else None
+                was = prev.get(host)
+                if was and was["up"] != up:
+                    reach_change[host] = (up, time.strftime("%H:%M:%S"))
+                t = {}
+                if was and up and was["up"]:
+                    t["load"] = arrow(load, was["load"], 10)
+                    t["mem"] = arrow(mem, was["mem"], 3)
+                trends[host] = t
+                prev[host] = {"up": up, "load": load, "mem": mem}
+            frame = render_status(targets, results, trends)
+            if reach_change:
+                frame += "\n\n" + c(BOLD, "Changes while watching")
+                for host, (back, when) in sorted(reach_change.items(), key=lambda kv: kv[1][1]):
+                    frame += "\n  " + c(GREEN if back else RED, "↑ back " if back else "↓ down ") \
+                        + c(BOLD, f"{host:<10}") + f" {when}"
+            next_apt = int(SLOW_EVERY - (time.time() - slow_at)) // 60 + 1
+            sys.stdout.write("\033[H\033[2J" + frame + "\n\n" + c(
+                DIM, f"{time.strftime('%H:%M:%S')}  every {interval} s, Ctrl+C ends.  "
+                     f"↑↓ = changed since the last round; updates refresh in ~{next_apt} min") + "\n")
+            sys.stdout.flush()
+            time.sleep(interval)
+    except KeyboardInterrupt:
+        print()
+        return 0
+    finally:
+        for f in os.listdir(sockdir):
+            subprocess.run(["ssh", "-o", f"ControlPath={sockdir}/{f}", "-O", "exit", "x"],
+                           capture_output=True)
+        shutil.rmtree(sockdir, ignore_errors=True)
+
+
+def render_status(targets, results, trends=None):
     rows, attention, now = [], [], time.time()
     group_prev = None
     for (group, host), (code, out, err) in zip(targets, results):
+        trend = (trends or {}).get(host, {})
         if group != group_prev:
             rows.append([c(BOLD, group)])
             group_prev = group
@@ -183,21 +282,22 @@ def cmd_status(args):
         rows.append([
             "  " + c(BOLD, host),
             human_uptime(st.get("up", 0)),
-            c(level(load, 0.8, 1.5), f"{load * 100:>3.0f}%") + c(DIM, f" of {cpus} cores"),
-            c(level(mem, 80, 90), f"{mem:>3}%") + c(DIM, f" of {gib(total)}"),
+            c(level(load, 0.8, 1.5), f"{load * 100:>3.0f}%") + trend.get("load", "") + c(DIM, f" of {cpus} cores"),
+            c(level(mem, 80, 90), f"{mem:>3}%") + trend.get("mem", "") + c(DIM, f" of {gib(total)}"),
             disk,
             free_cell,
             upd,
         ])
-    print(table(rows, ["host", "up", "cpu load", "ram", "fullest disk", "", "updates"]))
+    lines = [table(rows, ["host", "up", "cpu load", "ram", "fullest disk", "", "updates"])]
     if attention:
-        print("\n" + c(BOLD, "Needs attention"))
+        lines.append("\n" + c(BOLD, "Needs attention"))
         for color, host, text in sorted(attention, key=lambda a: (a[0] != RED, a[1])):
-            print(f"  {c(color, '●')} {c(BOLD, f'{host:<10}')} {text}")
+            lines.append(f"  {c(color, '●')} {c(BOLD, f'{host:<10}')} {text}")
     else:
-        print("\n" + c(GREEN, "● everything looks fine"))
-    print(c(DIM, "\nread-only. cpu load: 1-minute load average per core. updates: as of apt's last list refresh"))
-    return 0
+        lines.append("\n" + c(GREEN, "● everything looks fine"))
+    return "\n".join(lines)
+
+
 
 
 # ---------------------------------------------------------------- run

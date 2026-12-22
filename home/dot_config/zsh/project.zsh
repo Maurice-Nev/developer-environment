@@ -204,7 +204,7 @@ cheat() {
     "%F{red}nettree --watch%f / %F{red}--mermaid%f :: live view / network diagram as Mermaid" \
     "%F{red}nettree name%f ip label :: your name for a device in scans" \
     "#Homelab" \
-    "%F{red}labstatus%f [group|host] :: uptime, load, RAM, disks, updates, reboot of all servers" \
+    "%F{red}labstatus%f [group|host] [--watch] :: uptime, load, RAM, disks, updates of all servers (live)" \
     "%F{red}sshz run%f target 'cmd' :: run a command on several servers at once (asks first)" \
     "%F{red}fwd%f host [port] :: a server's port on localhost, opens the browser (Ctrl+C ends)" \
     "%F{red}certs%f :: TLS certificate expiry of your servers and domains" \
