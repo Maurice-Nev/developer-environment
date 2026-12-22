@@ -21,16 +21,7 @@ whereami() {
 cheat() {
   (( $# )) && { _devenv_help "$1"; return }
   _cheat_table \
-    "#Files" \
-    "%F{red}ls --tree%f / %F{red}lt%f [depth] [dir] :: tree (lt hides what .gitignore excludes)" \
-    "%F{red}ll%f / %F{red}la%f :: long list with git status / with hidden files" \
-    "%F{red}z%f dir / %F{red}zi%f :: jump to a folder you visited (zoxide) / pick one" \
-    "%F{red}mkcd%f dir  %F{red}..%f  %F{red}...%f :: create + enter / up one / up two" \
-    "#Search (fzf)" \
-    "%F{red}Ctrl+R%f :: search the command history" \
-    "%F{red}Ctrl+T%f / %F{red}Alt+C%f :: insert a file path / cd into a folder" \
-    "#Git" \
-    "%F{red}g%f %F{red}gs%f %F{red}gl%f %F{red}gd%f %F{red}gco%f :: git, status, log, diff, checkout" \
+    "${_cheat_shared[@]}" \
     "#Shell" \
     "%F{red}whereami%f :: which server and system" \
     "%F{red}sshz%f host :: ssh on to another server, into this shell there"

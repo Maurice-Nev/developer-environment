@@ -188,12 +188,11 @@ cheat() {
     "%F{red}mcurrent%f :: active versions here" \
     "%F{red}minstall%f :: install the versions this project asks for" \
     "%F{red}mise use%f node@20 :: pin a version for this project (writes mise.toml)" \
-    "#Files" \
-    "%F{red}ls --tree%f / %F{red}lt%f [depth] [dir] :: tree (lt hides what .gitignore excludes)" \
-    "%F{red}ll%f / %F{red}la%f :: long list with git status / with hidden files" \
-    "%F{red}z%f dir / %F{red}zi%f :: jump to a folder you visited (zoxide) / pick one" \
-    "#Git" \
-    "%F{red}gs%f %F{red}gl%f %F{red}gd%f %F{red}gco%f :: status, log, diff, checkout (identity comes from the folder)" \
+    "%F{red}mupgrade%f / %F{red}mdoctor%f :: upgrade versions (interactive) / mise doctor" \
+    "${_cheat_shared[@]}" \
+    "%F{red}dev git-profile list%f :: which git identity applies in which folder" \
+    "#Shell" \
+    "%F{red}whereami%f :: host or box, platform, mise folder" \
     "#Servers" \
     "%F{red}sshz%f host :: ssh into your own shell there (dev remote-shell host sets it up)" \
     "%F{red}sshz list%f :: all hosts by group" \
