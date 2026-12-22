@@ -181,11 +181,5 @@ sshrestore_cmd() {
 	done
 	[[ -f "$SSHBK_DIR/known_hosts" ]] && chmod 644 "$SSHBK_DIR/known_hosts"
 	log_ok "restored (replaced files are in $DEVENV_STATE_DIR/backups/)"
-
-	if has python3 && [[ -z "${DEVENV_SSH_DIR:-}" ]]; then
-		# shellcheck source=vscode.sh
-		source "$DEVENV_ROOT/lib/vscode.sh"
-		vscode_ssh_projects || true
-	fi
 	log_info "check: sshz list, nettree"
 }

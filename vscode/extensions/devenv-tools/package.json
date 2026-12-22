@@ -1,25 +1,36 @@
 {
   "name": "devenv-tools",
   "displayName": "devenv tools",
-  "description": "Small additions for the developer-environment setup: a Servers view for the hosts in ~/.ssh/config.d, and opening a Project Manager entry in the current window.",
-  "version": "0.2.0",
+  "description": "Servers view for the developer-environment setup: the hosts in ~/.ssh/config.d, opened over Remote-SSH.",
+  "version": "0.3.0",
   "publisher": "devenv",
   "license": "MIT",
-  "engines": { "vscode": "^1.90.0" },
-  "extensionKind": ["ui"],
-  "categories": ["Other"],
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "extensionKind": [
+    "ui"
+  ],
+  "categories": [
+    "Other"
+  ],
   "main": "./extension.js",
-  "activationEvents": ["onCommand:devenv.projectManager.openHere"],
-  "extensionDependencies": ["alefragnani.project-manager"],
   "contributes": {
     "viewsContainers": {
       "activitybar": [
-        { "id": "devenv-servers", "title": "Servers", "icon": "media/servers.svg" }
+        {
+          "id": "devenv-servers",
+          "title": "Servers",
+          "icon": "media/servers.svg"
+        }
       ]
     },
     "views": {
       "devenv-servers": [
-        { "id": "devenv.servers", "name": "Servers" }
+        {
+          "id": "devenv.servers",
+          "name": "Servers"
+        }
       ]
     },
     "viewsWelcome": [
@@ -30,40 +41,92 @@
     ],
     "commands": [
       {
-        "command": "devenv.projectManager.openHere",
+        "command": "devenv.servers.openHere",
         "title": "Open in Current Window",
         "icon": "$(arrow-right)"
       },
-      { "command": "devenv.servers.openHere", "title": "Open in Current Window", "icon": "$(arrow-right)" },
-      { "command": "devenv.servers.openNew", "title": "Open in New Window", "icon": "$(empty-window)" },
-      { "command": "devenv.servers.refresh", "title": "Refresh", "icon": "$(refresh)" },
-      { "command": "devenv.servers.editConfig", "title": "Open SSH Config File", "icon": "$(go-to-file)" },
-      { "command": "devenv.servers.copyAddress", "title": "Copy Address" }
+      {
+        "command": "devenv.servers.openNew",
+        "title": "Open in New Window",
+        "icon": "$(empty-window)"
+      },
+      {
+        "command": "devenv.servers.refresh",
+        "title": "Refresh",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "devenv.servers.editConfig",
+        "title": "Open SSH Config File",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "devenv.servers.copyAddress",
+        "title": "Copy Address"
+      }
     ],
     "menus": {
       "view/title": [
-        { "command": "devenv.servers.refresh", "when": "view == devenv.servers", "group": "navigation" }
+        {
+          "command": "devenv.servers.refresh",
+          "when": "view == devenv.servers",
+          "group": "navigation"
+        }
       ],
       "view/item/context": [
         {
-          "command": "devenv.projectManager.openHere",
-          "when": "view =~ /projectsExplorer(Favorites|VSCode|Git|SVN|Any|Mercurial)/ && viewItem == ProjectNodeKind",
+          "command": "devenv.servers.openHere",
+          "when": "view == devenv.servers && viewItem =~ /^server/",
+          "group": "inline@1"
+        },
+        {
+          "command": "devenv.servers.openNew",
+          "when": "view == devenv.servers && viewItem =~ /^server/",
+          "group": "inline@2"
+        },
+        {
+          "command": "devenv.servers.editConfig",
+          "when": "view == devenv.servers && viewItem == group",
           "group": "inline"
         },
-        { "command": "devenv.servers.openHere", "when": "view == devenv.servers && viewItem =~ /^server/", "group": "inline@1" },
-        { "command": "devenv.servers.openNew", "when": "view == devenv.servers && viewItem =~ /^server/", "group": "inline@2" },
-        { "command": "devenv.servers.editConfig", "when": "view == devenv.servers && viewItem == group", "group": "inline" },
-        { "command": "devenv.servers.openHere", "when": "view == devenv.servers && viewItem =~ /^server/", "group": "1_open@1" },
-        { "command": "devenv.servers.openNew", "when": "view == devenv.servers && viewItem =~ /^server/", "group": "1_open@2" },
-        { "command": "devenv.servers.copyAddress", "when": "view == devenv.servers && viewItem =~ /^server/", "group": "2_copy" },
-        { "command": "devenv.servers.editConfig", "when": "view == devenv.servers", "group": "3_edit" }
+        {
+          "command": "devenv.servers.openHere",
+          "when": "view == devenv.servers && viewItem =~ /^server/",
+          "group": "1_open@1"
+        },
+        {
+          "command": "devenv.servers.openNew",
+          "when": "view == devenv.servers && viewItem =~ /^server/",
+          "group": "1_open@2"
+        },
+        {
+          "command": "devenv.servers.copyAddress",
+          "when": "view == devenv.servers && viewItem =~ /^server/",
+          "group": "2_copy"
+        },
+        {
+          "command": "devenv.servers.editConfig",
+          "when": "view == devenv.servers",
+          "group": "3_edit"
+        }
       ],
       "commandPalette": [
-        { "command": "devenv.projectManager.openHere", "when": "false" },
-        { "command": "devenv.servers.openHere", "when": "false" },
-        { "command": "devenv.servers.openNew", "when": "false" },
-        { "command": "devenv.servers.editConfig", "when": "false" },
-        { "command": "devenv.servers.copyAddress", "when": "false" }
+        {
+          "command": "devenv.servers.openHere",
+          "when": "false"
+        },
+        {
+          "command": "devenv.servers.openNew",
+          "when": "false"
+        },
+        {
+          "command": "devenv.servers.editConfig",
+          "when": "false"
+        },
+        {
+          "command": "devenv.servers.copyAddress",
+          "when": "false"
+        }
       ]
     }
   }

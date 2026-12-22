@@ -156,31 +156,6 @@ vscode_desktop_flags() {
 	fi
 }
 
-# SSH hosts used to be synced into Project Manager as favorites; the
-# Servers view of devenv-tools (vscode/extensions) shows them now. This
-# removes the entries the old sync wrote (listed in its state file); your
-# own Project Manager entries stay untouched.
-vscode_ssh_projects() {
-	local file="${XDG_CONFIG_HOME:-$HOME/.config}/Code/User/globalStorage/alefragnani.project-manager/projects.json"
-	local state="$DEVENV_STATE_DIR/vscode-ssh-projects.txt" out
-	[[ -s "$state" ]] || return 0
-	log_step "VS Code: SSH hosts moved to the Servers view, removing them from Project Manager"
-	if ! has python3; then
-		log_skip "python3 missing"
-		return 0
-	fi
-	if is_dry_run; then
-		log_info "[dry-run] would remove $(grep -c . "$state") entries from $file"
-		return 0
-	fi
-	if out="$(python3 "$DEVENV_ROOT/lib/vscode-ssh-projects.py" "$file" "$state" </dev/null)"; then
-		log_ok "$out"
-	else
-		log_warn "could not update $file"
-	fi
-	return 0
-}
-
 vscode_stage() {
 	vscode_hide_host_install
 	vscode_desktop_flags
@@ -188,7 +163,6 @@ vscode_stage() {
 	vscode_local_extensions
 	vscode_own_extensions
 	vscode_remote_extensions
-	vscode_ssh_projects
 }
 
 # vscode_own_extensions: the extensions in vscode/extensions/ of this repo

@@ -1,10 +1,7 @@
-// devenv tools
-// - Servers view: the hosts in ~/.ssh/config.d/*.conf (what `sshz add` writes),
-//   one group per file ("# vscode-group: NAME" or the file name), each host
-//   shown with its address; click opens it over Remote-SSH in this window.
-// - A button next to Project Manager's "Open in New Window" that opens the
-//   entry in the current window (runs the command Project Manager itself runs
-//   when you click an entry's name, with that entry's arguments).
+// devenv tools: Servers view with the hosts in ~/.ssh/config.d/*.conf (what
+// `sshz add` writes), one group per file ("# vscode-group: NAME" or the file
+// name), each host shown with its address; click opens it over Remote-SSH in
+// this window.
 const vscode = require("vscode");
 const fs = require("fs");
 const os = require("os");
@@ -176,14 +173,6 @@ function activate(context) {
     vscode.commands.registerCommand("devenv.servers.editConfig", (el) => {
       const file = el && el.group ? el.group.file : CONFIG_D;
       vscode.commands.executeCommand("vscode.open", vscode.Uri.file(file));
-    }),
-    vscode.commands.registerCommand("devenv.projectManager.openHere", async (node) => {
-      const args = node && node.command && node.command.arguments;
-      if (!Array.isArray(args) || args.length === 0) {
-        vscode.window.showWarningMessage("devenv: this entry has no project to open");
-        return;
-      }
-      await vscode.commands.executeCommand("_projectManager.open", ...args);
     })
   );
   servers.refresh();
