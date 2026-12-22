@@ -538,20 +538,26 @@ def services_probe(host):
     return parse_services(out)
 
 
-def services_rows(svc):
-    """Child rows for --services: one service per row (system ports, then
-    containers with their published ports), aligned within the host.
-    Plain text, so they do not widen the host table's columns."""
+def services_entries(svc):
+    """(entries, rest) for one host. entries: (sort key, ports, name, detail);
+    ports with the same name share a row, unnamed ones end up in "other"."""
     ports = svc["ports"]
     in_container = set()
     for ct in svc["containers"]:
         in_container |= {int(p) for p in ct["ports"] if p.isdigit()}
-    entries = []  # (sort key, ports text, name, detail)
+    named, other = {}, []
     for p in sorted(ports):
         e = ports[p]
         if e["local"] or p in in_container:
             continue
-        entries.append((p, str(p), port_name(p), ", ".join(sorted(e["procs"]))))
+        name = port_name(p)
+        if name:
+            row = named.setdefault(name, [p, [], set()])
+            row[1].append(str(p))
+            row[2] |= e["procs"]
+        else:
+            other.append((p, e["procs"]))
+    entries = [(v[0], ", ".join(v[1]), k, ", ".join(sorted(v[2]))) for k, v in named.items()]
     quiet = []
     for ct in svc["containers"]:
         if not ct["ports"]:
@@ -560,9 +566,9 @@ def services_rows(svc):
         first = min((int(x.split("/")[0]) for x in ct["ports"]), default=0)
         entries.append((first, ", ".join(ct["ports"]), ct["name"], "container"))
     entries.sort(key=lambda e: e[0])
-    pw = max((len(e[1]) for e in entries), default=0)
-    nw = max((len(e[2]) for e in entries), default=0)
-    rows = [c(BOLD, f"{pt:<{pw}}") + f"  {name:<{nw}}  " + c(DIM, detail) for _, pt, name, detail in entries]
+    if other:
+        procs = sorted({pr for _, ps in other for pr in ps})
+        entries.append((99999, ", ".join(str(p) for p, _ in other), "other", ", ".join(procs)))
     rest = []
     local = sum(1 for e in ports.values() if e["local"])
     if local:
@@ -570,8 +576,34 @@ def services_rows(svc):
     if quiet:
         names = ", ".join(quiet[:3]) + (", …" if len(quiet) > 3 else "")
         rest.append(f"{len(quiet)} container{'s' if len(quiet) > 1 else ''} without published ports ({names})")
-    if not rows and not rest:
+    if not entries and not rest:
         rest.append("no open TCP ports")
+    return entries, rest
+
+
+def services_widths(all_svc):
+    """Column widths shared by all hosts, so the rows line up everywhere."""
+    pw = nw = 0
+    for svc in all_svc:
+        if svc:
+            for key, pt, name, _ in services_entries(svc)[0]:
+                if key != 99999:  # "other" is written differently
+                    pw, nw = max(pw, len(pt)), max(nw, len(name))
+    return min(pw, 24), min(nw, 28)
+
+
+def services_rows(svc, widths=None):
+    """Child rows for --services. Plain text, so they do not widen the host
+    table's columns."""
+    entries, rest = services_entries(svc)
+    pw, nw = widths or services_widths([svc])
+    rows = []
+    for key, pt, name, detail in entries:
+        if key == 99999:
+            rows.append(c(DIM, "other: ") + pt + (c(DIM, f"  ({detail})") if detail else ""))
+            continue
+        rows.append(c(BOLD, pt) + " " * (pw - len(pt) + 2) + name
+                    + " " * (nw - len(name) + 2) + c(DIM, detail))
     if rest:
         rows.append(c(DIM, "+ " + ", ".join(rest)))
     return [r.rstrip() for r in rows]
@@ -600,6 +632,7 @@ def collect(opts, scan_nets):
                 ok = [h for h in alive if probes.get(h)]
                 services = dict(zip(ok, pool.map(services_probe, ok)))
     ctx.update(resolved=resolved, probes=probes, services=services)
+    ctx["svc_widths"] = services_widths(services.values())
     ip_to_alias = {resolved[h]["ip"]: h for _, h in groups if resolved[h]["ip"]}
     nested = set()
     for h, p in probes.items():
@@ -642,7 +675,7 @@ def host_node(label, alias, ctx):
             # keep the host's own ports apart from its VMs
             parent = node(c(DIM, "services of this host"), None)
             n["children"].append(parent)
-        for row in services_rows(svc):
+        for row in services_rows(svc, ctx.get("svc_widths")):
             parent["children"].append(node(row, None))
     return n
 
