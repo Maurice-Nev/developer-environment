@@ -121,11 +121,12 @@ Außerhalb von Git-Projekten und für globale Standardversionen bleibt es still.
   /24-Netzen der Hosts, per Ping und ARP-Tabelle. `--scan 192.168.68.0/22,10.0.20.0/24` sucht
   genau dort (max. 4096 Adressen je Netz). Geht auch in fremden Netzen ohne hinterlegte Hosts,
   `--no-ssh` nur Ping, `--all` auch inaktive Schnittstellen. Ändert nichts
-- Server-Ordner in VS Code: Steht in einer Datei `~/.ssh/config.d/<name>.conf` die Zeile
-  `# vscode-group: Server-Felix`, legt `dev setup --stage vscode` in Project Manager (Seitenleiste)
-  eine Gruppe mit allen Hosts der Datei an; ein Klick öffnet den Host per SSH im Home-Ordner.
-  Einmalig in der Project-Manager-Ansicht „View as Tags“ wählen. Eigene Einträge bleiben,
-  verschwundene Hosts werden entfernt. Umzug: `config.d` und Keys mitnehmen, Stufe laufen lassen (ohne sie: Hinweis,
+- Server in VS Code: Die Seitenleiste „Servers“ (eigene Extension `devenv-tools`) zeigt alle Hosts aus
+  `~/.ssh/config.d/*.conf`, gruppiert nach der Zeile `# vscode-group: NAME` (sonst nach Dateiname), mit
+  Adresse daneben. Klick öffnet den Host per SSH im aktuellen Fenster, Buttons für aktuelles/neues Fenster,
+  das verbundene Fenster ist markiert. Änderungen durch `sshz add|edit|rm` erscheinen sofort.
+  Umzug: `config.d` und Keys mitnehmen, `dev setup --stage vscode` laufen lassen. Auf dem Server gilt
+  das Terminalprofil von `dev remote-shell` (ohne sie: Hinweis,
   dann die normale Shell des Servers).
   Fehlt zsh, wird es per `sudo apt-get` installiert (fragt vorher).
 

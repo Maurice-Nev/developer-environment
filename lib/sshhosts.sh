@@ -2,7 +2,7 @@
 # dev ssh-host add|edit|remove: guided editing of SSH hosts in
 # ~/.ssh/config.d/*.conf (machine data, not in the repo). `sshz add|edit|rm`
 # calls this. One file per group; a "# vscode-group: NAME" line in a file
-# makes its hosts a folder in VS Code's Project Manager (vscode stage).
+# names its group in VS Code's Servers view (devenv-tools).
 #
 # A host managed here is a block like
 #   Host docker
@@ -260,13 +260,11 @@ _sh_after() {
 			log_warn "no key login to $host yet (first time: ssh $host, then ssh-copy-id -i ${key}.pub $host)"
 		fi
 	fi
-	_sh_sync_vscode
+	_sh_changed
 }
 
-_sh_sync_vscode() {
-	# shellcheck source=vscode.sh
-	source "$DEVENV_ROOT/lib/vscode.sh"
-	vscode_ssh_projects
+# The Servers view in VS Code follows config.d by itself.
+_sh_changed() {
 	log_info "hosts changed: update your backup with sshz export"
 }
 
@@ -436,7 +434,7 @@ sshhost_remove() {
 		ssh-keygen -f "$SSHHOSTS_KNOWN_HOSTS" -R "$hostname" >/dev/null 2>&1 || true
 		log_ok "host key of $hostname removed"
 	fi
-	_sh_sync_vscode
+	_sh_changed
 }
 
 # sshhost_cmd add|edit|remove [args]

@@ -13,8 +13,8 @@ SEVERAL AT ONCE
 
 MANAGE HOSTS (guided)
   sshz add [NAME]        new host: name, address, user, port, group, key; then offers
-                         ssh-copy-id, a login test, dev remote-shell and updates the
-                         VS Code Project Manager folder
+                         ssh-copy-id, a login test and dev remote-shell; VS Code's
+                         Servers view picks the host up by itself
   sshz add --scan [NET]  pick the address from a network scan (devices not in your
                          config, with ping and whether port 22 is open)
   sshz edit [HOST]       change a host (values prefilled, rename possible)
@@ -32,7 +32,8 @@ BACKUP
 
 WHERE THINGS ARE
   ~/.ssh/config.d/GROUP.conf   your hosts (machine data, not in the repo);
-                         a first line "# vscode-group: NAME" names the VS Code folder
+                         a first line "# vscode-group: NAME" names the group
+                         in VS Code's Servers view (else the file name)
   ~/.ssh/config          managed by chezmoi, includes config.d
 
 EXAMPLES

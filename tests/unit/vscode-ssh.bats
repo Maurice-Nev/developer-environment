@@ -1,18 +1,9 @@
 #!/usr/bin/env bats
-# vscode stage: SSH hosts from ~/.ssh/config.d into Project Manager.
+# vscode stage: removing the old SSH favorites from Project Manager; own extensions.
 load helper
 
 setup() {
 	common_setup
-}
-
-@test "_ssh_conf_hosts lists concrete hosts once, skips patterns and comments" {
-	local f="$BATS_TEST_TMPDIR/hosts.conf"
-	printf '%s\n' '# vscode-group: Lab' 'Host a b' '    HostName 1.2.3.4' 'host c # note' \
-		'Host *' 'Host a d*' 'Match tagged x' >"$f"
-	run lib vscode.sh _ssh_conf_hosts "$f"
-	[ "$status" -eq 0 ]
-	[ "$output" = "$(printf 'a\nb\nc')" ]
 }
 
 @test "projects sync: adds hosts, keeps own entries, removes vanished hosts" {
@@ -38,10 +29,12 @@ setup() {
 	[[ "$output" == *"extension.vsixmanifest"* && "$output" == *"extension/package.json"* && "$output" == *"extension/extension.js"* ]]
 }
 
-@test "project names carry the address when there is one (needs python3)" {
+@test "projects cleanup: empty input removes only the synced entries (needs python3)" {
 	command -v python3 >/dev/null || skip "python3 not available"
 	local py="$REPO/lib/vscode-ssh-projects.py" pj="$BATS_TEST_TMPDIR/p.json" st="$BATS_TEST_TMPDIR/s.txt"
-	printf 'Lab\ta\t/root\t10.0.0.1\nLab\tb\t/home/bob\tb\nLab\tc\t/root\n' | python3 "$py" "$pj" "$st"
-	run python3 -c 'import json,sys; print("|".join(p["name"] for p in json.load(open(sys.argv[1]))))' "$pj"
-	[ "$output" = "a · 10.0.0.1|b|c" ]
+	printf '[{"name": "mine", "rootPath": "/home/x/src/mine", "tags": []}]\n' >"$pj"
+	printf 'Lab\ta\t/root\n' | python3 "$py" "$pj" "$st"
+	python3 "$py" "$pj" "$st" </dev/null
+	! grep -q 'ssh-remote+a' "$pj"
+	grep -q '"rootPath": "/home/x/src/mine"' "$pj"
 }
