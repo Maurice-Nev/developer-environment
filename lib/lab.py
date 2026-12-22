@@ -136,47 +136,67 @@ def level(value, warn, bad):
     return RED if value >= bad else YELLOW if value >= warn else GREEN
 
 
+def gib(kib):
+    g = kib / 1048576
+    return f"{g:.0f}G" if g >= 10 else f"{g:.1f}G"
+
+
 def cmd_status(args):
     targets = resolve_targets(args[0] if args else "all")
     with ThreadPoolExecutor(16) as pool:
         results = list(pool.map(lambda gh: ssh(gh[1], STATUS), targets))
-    rows, notes, now = [], [], time.time()
+    rows, attention, now = [], [], time.time()
     group_prev = None
     for (group, host), (code, out, err) in zip(targets, results):
         if group != group_prev:
             rows.append([c(BOLD, group)])
             group_prev = group
-        if code not in (0,) and not out:
-            rows.append(["  " + c(BOLD, host), c(RED, "unreachable"), c(DIM, (err.strip().splitlines() or [""])[-1][:60])])
+        if code != 0 and not out:
+            rows.append(["  " + c(BOLD, host), c(RED, "unreachable")])
+            attention.append((RED, host, "unreachable: " + ((err.strip().splitlines() or ["?"])[-1][:70])))
             continue
         st = parse_status(out)
-        load = st.get("load", 0) / st.get("cpus", 1)
+        cpus = st.get("cpus", 1)
+        load = st.get("load", 0) / cpus
         total, avail = st.get("mem", (0, 0))
         mem = 100 - (avail * 100 // total) if total else 0
         disks = sorted(st["disks"], reverse=True)
         worst = disks[0] if disks else (0, 0, "")
-        disk = c(level(worst[0], 80, 90), f"{worst[0]}%") + c(DIM, f" {worst[2]}")
-        for pct, _, mnt in disks[1:]:
-            if pct >= 80:
-                disk += "  " + c(level(pct, 80, 90), f"{pct}%") + c(DIM, f" {mnt}")
+        disk = c(level(worst[0], 80, 90), f"{worst[0]:>3}%") + f" {worst[2]}"
+        free_cell = c(DIM, f"{gib(worst[1]):>5} free")
+        for pct, free, mnt in disks:
+            if pct >= 90:
+                attention.append((RED, host, f"{mnt} is {pct}% full, {gib(free)} free"))
+            elif pct >= 80:
+                attention.append((YELLOW, host, f"{mnt} is {pct}% full, {gib(free)} free"))
         if "updates" in st:
             n, sec, age = st["updates"]
-            upd = c(RED, f"{n} ({sec} security)") if sec else c(YELLOW, str(n)) if n else c(GREEN, "0")
+            upd = (c(RED, f"{n:>3}") + c(RED, f"  {sec} security")) if sec else c(YELLOW if n else GREEN, f"{n:>3}")
+            if sec:
+                attention.append((RED, host, f"{sec} security update{'s' if sec > 1 else ''} waiting"))
             if age and now - age > 7 * 86400:
-                upd += c(DIM, f"  lists {int((now - age) // 86400)}d old")
+                upd += c(DIM, f"  (list {int((now - age) // 86400)}d old)")
         else:
-            upd = c(DIM, "-")
+            upd = c(DIM, "  -")
+        if st.get("reboot"):
+            attention.append((YELLOW, host, "reboot needed (after updates)"))
         rows.append([
             "  " + c(BOLD, host),
             human_uptime(st.get("up", 0)),
-            c(level(load, 0.8, 1.5), f"{st.get('load', 0):.2f}") + c(DIM, f"/{st.get('cpus', 1)}"),
-            c(level(mem, 80, 90), f"{mem}%"),
+            c(level(load, 0.8, 1.5), f"{load * 100:>3.0f}%") + c(DIM, f" of {cpus} cores"),
+            c(level(mem, 80, 90), f"{mem:>3}%") + c(DIM, f" of {gib(total)}"),
             disk,
+            free_cell,
             upd,
-            c(YELLOW, "reboot needed") if st.get("reboot") else "",
         ])
-    print(table(rows, ["host", "up", "load", "ram", "disk (fullest)", "updates", ""]))
-    print(c(DIM, "\nread-only. updates: apt's last list refresh (apt update on the host refreshes it)"))
+    print(table(rows, ["host", "up", "cpu load", "ram", "fullest disk", "", "updates"]))
+    if attention:
+        print("\n" + c(BOLD, "Needs attention"))
+        for color, host, text in sorted(attention, key=lambda a: (a[0] != RED, a[1])):
+            print(f"  {c(color, '●')} {c(BOLD, f'{host:<10}')} {text}")
+    else:
+        print("\n" + c(GREEN, "● everything looks fine"))
+    print(c(DIM, "\nread-only. cpu load: 1-minute load average per core. updates: as of apt's last list refresh"))
     return 0
 
 
@@ -363,10 +383,48 @@ def free_port(want):
     return 0
 
 
+def web_probe(host, port, timeout=2.0):
+    """(scheme, status, title) if HOST:PORT answers HTTP(S), else None.
+    One plain GET /; nothing is changed."""
+    def get(sock):
+        sock.settimeout(timeout)
+        sock.sendall(f"GET / HTTP/1.0\r\nHost: {host}\r\nUser-Agent: devenv-fwd\r\n\r\n".encode())
+        data = b""
+        while len(data) < 65536:
+            chunk = sock.recv(8192)
+            if not chunk:
+                break
+            data += chunk
+        return data
+    for scheme in ("https", "http"):
+        try:
+            raw = socket.create_connection((host, port), timeout=timeout)
+            if scheme == "https":
+                ctx = ssl.create_default_context()
+                ctx.check_hostname = False
+                ctx.verify_mode = ssl.CERT_NONE
+                raw = ctx.wrap_socket(raw, server_hostname=None)
+            with raw:
+                data = get(raw)
+        except (OSError, ssl.SSLError):
+            continue
+        m = re.match(rb"HTTP/\d(?:\.\d)? (\d{3})", data)
+        if not m:
+            continue
+        t = re.search(rb"<title[^>]*>([^<]{1,80})", data, re.I)
+        title = t.group(1).decode("utf-8", "replace").strip() if t else ""
+        return scheme, int(m.group(1)), title
+    return None
+
+
 def open_browser(url):
     if os.environ.get("DEVENV_NO_BROWSER"):
         return False
-    for cmd in (["xdg-open", url], ["distrobox-host-exec", "xdg-open", url]):
+    # In a box the host decides (its default browser), not the box.
+    cmds = (["xdg-open", url], ["distrobox-host-exec", "xdg-open", url])
+    if os.environ.get("CONTAINER_ID") and shutil.which("distrobox-host-exec"):
+        cmds = cmds[::-1]
+    for cmd in cmds:
         if shutil.which(cmd[0]):
             try:
                 subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -380,21 +438,35 @@ def pick_port(host):
     svc = nt.services_probe(host)
     if not svc:
         die(f"cannot reach {host} (sshz {host} first)")
+    ip = nt.ssh_resolve(host)["ip"] or host
     by_container = {}
     for ct in svc["containers"]:
         for label in ct["ports"]:
             if label.isdigit():
                 by_container.setdefault(int(label), ct["name"])
+    ports = sorted(p for p in svc["ports"] if p != 22)
+    if not ports:
+        die(f"{host} listens on no TCP port besides ssh")
+    print(c(DIM, f"checking which ports of {host} are web pages ..."), file=sys.stderr)
+    with ThreadPoolExecutor(16) as pool:
+        webs = list(pool.map(lambda p: None if svc["ports"][p]["local"] else web_probe(ip, p), ports))
     items = []
-    for p in sorted(svc["ports"]):
+    for p, web in zip(ports, webs):
         e = svc["ports"][p]
         name = by_container.get(p) or nt.port_name(p) or ",".join(sorted(e["procs"]))
-        items.append(f"{p:<6} {name:<28} {'local only' if e['local'] else ''}".rstrip())
-    if not items:
-        die(f"{host} listens on no TCP port")
+        if web:
+            scheme, code, title = web
+            kind = f"web {scheme} {code}" + (f"  {title}" if title else "")
+        elif e["local"]:
+            kind = "local only"
+        else:
+            kind = "no web page"
+        items.append((0 if web and web[1] < 400 else 1 if web else 2, f"{p:<6} {name:<26} {kind}"))
+    items = [it for _, it in sorted(items, key=lambda x: (x[0], int(x[1].split()[0])))]
     if shutil.which("fzf") and sys.stdin.isatty():
-        p = subprocess.run(["fzf", "--prompt", f"{host} port> ", "--height", "40%", "--reverse"],
-                           input="\n".join(items), capture_output=False, stdout=subprocess.PIPE, text=True)
+        p = subprocess.run(["fzf", "--prompt", f"{host} port> ", "--height", "40%", "--reverse",
+                            "--header", "web pages first; 4xx = answers, but not at /"],
+                           input="\n".join(items), stdout=subprocess.PIPE, text=True)
         choice = p.stdout.strip()
     else:
         for i, it in enumerate(items, 1):
@@ -435,11 +507,14 @@ def cmd_fwd(args):
         if port_open("127.0.0.1", lport):
             break
         time.sleep(0.2)
-    scheme = WEB.get(rport, "http")
+    web = web_probe("127.0.0.1", lport)
+    scheme = web[0] if web else WEB.get(rport, "http")
     url = f"{scheme}://localhost:{lport}"
     print(c(BOLD, f"{url}") + c(DIM, f"  ->  {host}: {dest}:{rport}   Ctrl+C ends the tunnel"))
-    if rport not in (22,) and open_browser(url):
-        print(c(DIM, "opened in the browser (not a web service? just close the tab)"))
+    if web is None:
+        print(c(YELLOW, "no web page answers there: the tunnel stays open for other programs"))
+    elif open_browser(url):
+        print(c(DIM, f"opened in your default browser (HTTP {web[1]}{', ' + web[2] if web[2] else ''})"))
     try:
         proc.wait()
     except KeyboardInterrupt:
