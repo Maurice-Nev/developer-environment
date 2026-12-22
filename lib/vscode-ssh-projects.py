@@ -2,7 +2,8 @@
 """Sync SSH hosts into Project Manager's projects.json (vscode stage).
 
 usage: vscode-ssh-projects.py PROJECTS_JSON STATE_FILE < hosts.tsv
-hosts.tsv: one "group<TAB>host<TAB>remote_home" line per host.
+hosts.tsv: one "group<TAB>host<TAB>remote_home[<TAB>address]" line per host;
+with an address the entry is named "host · address".
 
 Entries this script wrote before are listed in STATE_FILE (one rootPath per
 line): they are updated or, when the host is gone, removed. Everything else
@@ -25,11 +26,13 @@ def main(argv):
     wanted = []
     for line in sys.stdin:
         parts = line.rstrip("\n").split("\t")
-        if len(parts) != 3 or not all(parts):
+        if len(parts) == 3:
+            parts.append("")
+        if len(parts) != 4 or not all(parts[:3]):
             continue
-        group, host, home = parts
+        group, host, home, address = parts
         wanted.append({
-            "name": host,
+            "name": f"{host} · {address}" if address and address != host else host,
             "rootPath": root_path(host, home),
             "paths": [],
             "tags": [group],

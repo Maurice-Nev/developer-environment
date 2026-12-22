@@ -37,3 +37,11 @@ setup() {
 	run python3 -c 'import sys, zipfile; print(" ".join(sorted(zipfile.ZipFile(sys.argv[1]).namelist())))' "$BATS_TEST_TMPDIR/t.vsix"
 	[[ "$output" == *"extension.vsixmanifest"* && "$output" == *"extension/package.json"* && "$output" == *"extension/extension.js"* ]]
 }
+
+@test "project names carry the address when there is one (needs python3)" {
+	command -v python3 >/dev/null || skip "python3 not available"
+	local py="$REPO/lib/vscode-ssh-projects.py" pj="$BATS_TEST_TMPDIR/p.json" st="$BATS_TEST_TMPDIR/s.txt"
+	printf 'Lab\ta\t/root\t10.0.0.1\nLab\tb\t/home/bob\tb\nLab\tc\t/root\n' | python3 "$py" "$pj" "$st"
+	run python3 -c 'import json,sys; print("|".join(p["name"] for p in json.load(open(sys.argv[1]))))' "$pj"
+	[ "$output" = "a · 10.0.0.1|b|c" ]
+}

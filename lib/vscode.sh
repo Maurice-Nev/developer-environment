@@ -172,18 +172,20 @@ _ssh_conf_hosts() {
 # config.d file that has a "# vscode-group: NAME" line. Home is /root for
 # root, else /home/<user> (user as ssh resolves it; no connection).
 vscode_ssh_hosts_tsv() {
-	local dir="${DEVENV_SSH_CONFIG_D:-$HOME/.ssh/config.d}" f group host user
+	local dir="${DEVENV_SSH_CONFIG_D:-$HOME/.ssh/config.d}" f group host user cfg address
 	for f in "$dir"/*.conf; do
 		[[ -f "$f" ]] || continue
 		group="$(sed -n 's/^#[[:space:]]*vscode-group:[[:space:]]*//p' "$f" | head -n1 | sed 's/[[:space:]]*$//')"
 		[[ -n "$group" ]] || continue
 		while IFS= read -r host; do
-			user="$(ssh -n -G "$host" 2>/dev/null | sed -n 's/^user //p' | head -n1)"
+			cfg="$(ssh -n -G "$host" 2>/dev/null)"
+			user="$(sed -n 's/^user //p' <<<"$cfg" | head -n1)"
+			address="$(sed -n 's/^hostname //p' <<<"$cfg" | head -n1)"
 			[[ -n "$user" ]] || continue
 			if [[ "$user" == root ]]; then
-				printf '%s\t%s\t/root\n' "$group" "$host"
+				printf '%s\t%s\t/root\t%s\n' "$group" "$host" "$address"
 			else
-				printf '%s\t%s\t/home/%s\n' "$group" "$host" "$user"
+				printf '%s\t%s\t/home/%s\t%s\n' "$group" "$host" "$user" "$address"
 			fi
 		done < <(_ssh_conf_hosts "$f")
 	done
