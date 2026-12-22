@@ -76,6 +76,30 @@ man() {
   fi
 }
 
+# _cheat_table ROW...: the cheat overview. A row is "#Heading" or
+# "COMMAND :: DESCRIPTION"; COMMAND may use prompt colors (%F{red}...%f).
+# Descriptions start in one column across all sections.
+_cheat_table() {
+  setopt local_options extended_glob
+  local row cmd width=0 w
+  local -a cmds
+  for row in "$@"; do
+    [[ $row == \#* ]] && continue
+    cmd=${(%)${row%% :: *}}
+    w=${#${cmd//$'\e'\[[0-9;]#m/}}
+    (( w > width )) && width=$w
+  done
+  for row in "$@"; do
+    if [[ $row == \#* ]]; then
+      print -P "%B${row#\#}%b"
+      continue
+    fi
+    cmd=${(%)${row%% :: *}}
+    w=${#${cmd//$'\e'\[[0-9;]#m/}}
+    print -r -- "  $cmd${(l:width - w:: :)}   ${row#* :: }"
+  done
+}
+
 _devenv_help_footer() {
   print -P "%F{244}details: %F{red}cheat%F{244} COMMAND (or man COMMAND), e.g. cheat sshz.  Topics: ${(j:, :)${(f)$(cd $_devenv_help_dir 2>/dev/null && print -l *.txt(N:r))}}%f"
 }

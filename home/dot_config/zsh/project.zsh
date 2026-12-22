@@ -178,32 +178,43 @@ prep() {
 # cheat: all shortcuts in one place.
 cheat() {
   (( $# )) && { _devenv_help "$1"; return }
-  print -P "%BProjects%b"
-  print -P "  %F{red}p%f [name]     jump to a project (fzf)"
-  print -P "  %F{red}pi%f           what this project is and needs"
-  print -P "  %F{red}prep%f         install runtimes + dependencies here (asks first)"
-  print -P "  %F{red}code .%f       open in VS Code, attached to this box"
-  print -P "%BRuntimes (mise)%b"
-  print -P "  %F{red}mcurrent%f     active versions here"
-  print -P "  %F{red}minstall%f     install the versions this project asks for"
-  print -P "  mise use node@20   pin a version for this project (writes mise.toml)"
-  print -P "%BFiles%b"
-  print -P "  %F{red}ls --tree%f / %F{red}lt%f [depth] [dir]   tree;  %F{red}ll%f, %F{red}la%f lists;  %F{red}z%f dir  jump (zoxide)"
-  print -P "%BGit%b"
-  print -P "  %F{red}gs%f status  %F{red}gl%f log  %F{red}gd%f diff  %F{red}gco%f checkout   identity comes from the folder"
-  print -P "%BServers%b"
-  print -P "  %F{red}sshz%f host    ssh into your own shell there (set up with dev remote-shell host);  %F{red}sshz list%f  all hosts"
-  print -P "  %F{red}nettree%f      network tree: VPN, servers, Proxmox VMs;  %F{red}nettree --scan%f  also unknown devices"
-  print -P "  %F{red}sshz add%f / %F{red}edit%f [host] / %F{red}rm%f [host]   guided: new server, change, remove (also VS Code folder)"
-  print -P "  %F{red}sshz add --scan%f [net]   pick the new server from a network scan"
-  print -P "  %F{red}sshz export%f [path] / %F{red}import%f file   encrypted backup of keys and server list"
-  print -P "%BHomelab%b"
-  print -P "  %F{red}labstatus%f [group|host]   uptime, load, RAM, disks, updates, reboot of all servers"
-  print -P "  %F{red}sshz run%f target 'cmd'    run a command on several servers at once (asks first)"
-  print -P "  %F{red}fwd%f host [port]   reach a server's port on localhost (browser);  %F{red}certs%f  TLS expiry;  %F{red}myip%f  public IP, DNS"
-  print -P "  %F{red}nettree --services%f  ports + containers;  %F{red}--watch%f live;  %F{red}--mermaid%f network diagram;  %F{red}nettree name%f ip label"
-  print -P "%BBoxes%b (host terminal)"
-  print -P "  %F{red}dev enter%f [box]   %F{red}dev status%f   %F{red}dev doctor%f   %F{red}dev update%f <box>   %F{red}dev help%f"
+  _cheat_table \
+    "#Projects" \
+    "%F{red}p%f [name] :: jump to a project (fzf)" \
+    "%F{red}pi%f :: what this project is and needs" \
+    "%F{red}prep%f :: install runtimes + dependencies here (asks first)" \
+    "%F{red}code .%f :: open in VS Code, attached to this box" \
+    "#Runtimes (mise)" \
+    "%F{red}mcurrent%f :: active versions here" \
+    "%F{red}minstall%f :: install the versions this project asks for" \
+    "%F{red}mise use%f node@20 :: pin a version for this project (writes mise.toml)" \
+    "#Files" \
+    "%F{red}ls --tree%f / %F{red}lt%f [depth] [dir] :: tree (lt hides what .gitignore excludes)" \
+    "%F{red}ll%f / %F{red}la%f :: long list with git status / with hidden files" \
+    "%F{red}z%f dir / %F{red}zi%f :: jump to a folder you visited (zoxide) / pick one" \
+    "#Git" \
+    "%F{red}gs%f %F{red}gl%f %F{red}gd%f %F{red}gco%f :: status, log, diff, checkout (identity comes from the folder)" \
+    "#Servers" \
+    "%F{red}sshz%f host :: ssh into your own shell there (dev remote-shell host sets it up)" \
+    "%F{red}sshz list%f :: all hosts by group" \
+    "%F{red}sshz add%f [--scan [net]] :: guided new server, optionally picked from a network scan" \
+    "%F{red}sshz edit%f / %F{red}rm%f [host] :: change / remove a server (also the VS Code folder)" \
+    "%F{red}sshz export%f [path] / %F{red}import%f file :: encrypted backup of keys and server list" \
+    "%F{red}nettree%f [--scan] :: network tree: VPN, servers, Proxmox VMs (--scan: unknown devices)" \
+    "%F{red}nettree --services%f :: ports and containers per server" \
+    "%F{red}nettree --watch%f / %F{red}--mermaid%f :: live view / network diagram as Mermaid" \
+    "%F{red}nettree name%f ip label :: your name for a device in scans" \
+    "#Homelab" \
+    "%F{red}labstatus%f [group|host] :: uptime, load, RAM, disks, updates, reboot of all servers" \
+    "%F{red}sshz run%f target 'cmd' :: run a command on several servers at once (asks first)" \
+    "%F{red}fwd%f host [port] :: a server's port on localhost, opens the browser (Ctrl+C ends)" \
+    "%F{red}certs%f :: TLS certificate expiry of your servers and domains" \
+    "%F{red}myip%f :: public IP, way out (VPN?), DNS servers" \
+    "#Boxes (host terminal)" \
+    "%F{red}dev enter%f [box] :: enter a box (default: dev)" \
+    "%F{red}dev status%f / %F{red}doctor%f :: boxes up to date? / check everything, with fixes" \
+    "%F{red}dev update%f box :: rebuild its image and recreate it (asks first)" \
+    "%F{red}dev help%f :: all dev commands"
   (( $+functions[_devenv_help_footer] )) && _devenv_help_footer
   return 0
 }

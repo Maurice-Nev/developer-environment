@@ -20,16 +20,20 @@ whereami() {
 # cheat: shortcuts available in this shell.
 cheat() {
   (( $# )) && { _devenv_help "$1"; return }
-  print -P "%BFiles%b"
-  print -P "  %F{red}ls --tree%f / %F{red}lt%f [depth] [dir]   tree;  %F{red}ll%f, %F{red}la%f lists;  %F{red}mkcd%f dir  create + enter"
-  print -P "  %F{red}z%f dir       jump to a directory you visited (zoxide);  %F{red}..%f  %F{red}...%f  up"
-  print -P "%BSearch (fzf)%b"
-  print -P "  %F{red}Ctrl+R%f history   %F{red}Ctrl+T%f insert a file   %F{red}Alt+C%f cd into a directory"
-  print -P "%BGit%b"
-  print -P "  %F{red}g%f git  %F{red}gs%f status  %F{red}gl%f log  %F{red}gd%f diff  %F{red}gco%f checkout"
-  print -P "%BShell%b"
-  print -P "  %F{red}whereami%f   which server and system"
-  print -P "  %F{red}sshz%f host  ssh on to another server, into this shell there"
+  _cheat_table \
+    "#Files" \
+    "%F{red}ls --tree%f / %F{red}lt%f [depth] [dir] :: tree (lt hides what .gitignore excludes)" \
+    "%F{red}ll%f / %F{red}la%f :: long list with git status / with hidden files" \
+    "%F{red}z%f dir / %F{red}zi%f :: jump to a folder you visited (zoxide) / pick one" \
+    "%F{red}mkcd%f dir  %F{red}..%f  %F{red}...%f :: create + enter / up one / up two" \
+    "#Search (fzf)" \
+    "%F{red}Ctrl+R%f :: search the command history" \
+    "%F{red}Ctrl+T%f / %F{red}Alt+C%f :: insert a file path / cd into a folder" \
+    "#Git" \
+    "%F{red}g%f %F{red}gs%f %F{red}gl%f %F{red}gd%f %F{red}gco%f :: git, status, log, diff, checkout" \
+    "#Shell" \
+    "%F{red}whereami%f :: which server and system" \
+    "%F{red}sshz%f host :: ssh on to another server, into this shell there"
   print -P "  local additions: ${DEVENV_SHELL_DIR/#$HOME/~}/zshrc.local (kept on updates)"
   print -P "  %F{244}the workstation's p, pi, prep, mise and dev are not available here%f"
   (( $+functions[_devenv_help_footer] )) && _devenv_help_footer
