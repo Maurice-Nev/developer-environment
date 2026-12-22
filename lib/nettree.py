@@ -539,31 +539,42 @@ def services_probe(host):
 
 
 def services_rows(svc):
-    """Child rows for --services (plain text, so they do not widen the
-    host table's columns)."""
-    rows = []
-    public = sorted(p for p, e in svc["ports"].items() if not e["local"])
-    local = [p for p, e in svc["ports"].items() if e["local"]]
-    by_container = {}
+    """Child rows for --services: one service per row (system ports, then
+    containers with their published ports), aligned within the host.
+    Plain text, so they do not widen the host table's columns."""
+    ports = svc["ports"]
+    in_container = set()
     for ct in svc["containers"]:
-        for label in ct["ports"]:
-            if label.isdigit():
-                by_container.setdefault(int(label), ct["name"])
-    items = []
-    for p in public:
-        e = svc["ports"][p]
-        name = by_container.get(p) or port_name(p)
-        procs = ",".join(sorted(e["procs"]))
-        items.append(c(BOLD, str(p)) + (c(DIM, f" {name}") if name else "") + (c(DIM, f" ({procs})") if procs else ""))
-    text = c(DIM, "ports  ") + (c(DIM, " · ").join(items) if items else c(DIM, "none open"))
+        in_container |= {int(p) for p in ct["ports"] if p.isdigit()}
+    entries = []  # (sort key, ports text, name, detail)
+    for p in sorted(ports):
+        e = ports[p]
+        if e["local"] or p in in_container:
+            continue
+        entries.append((p, str(p), port_name(p), ", ".join(sorted(e["procs"]))))
+    quiet = []
+    for ct in svc["containers"]:
+        if not ct["ports"]:
+            quiet.append(ct["name"])
+            continue
+        first = min((int(x.split("/")[0]) for x in ct["ports"]), default=0)
+        entries.append((first, ", ".join(ct["ports"]), ct["name"], "container"))
+    entries.sort(key=lambda e: e[0])
+    pw = max((len(e[1]) for e in entries), default=0)
+    nw = max((len(e[2]) for e in entries), default=0)
+    rows = [c(BOLD, f"{pt:<{pw}}") + f"  {name:<{nw}}  " + c(DIM, detail) for _, pt, name, detail in entries]
+    rest = []
+    local = sum(1 for e in ports.values() if e["local"])
     if local:
-        text += c(DIM, f"   + {len(local)} local only")
-    rows.append(text)
-    width = max((len(ct["name"]) for ct in svc["containers"]), default=0)
-    for ct in svc["containers"]:
-        rows.append(c(DIM, "container ") + f"{ct['name']:<{width}}  "
-                    + (", ".join(ct["ports"]) or c(DIM, "no published ports")))
-    return rows
+        rest.append(f"{local} local only")
+    if quiet:
+        names = ", ".join(quiet[:3]) + (", …" if len(quiet) > 3 else "")
+        rest.append(f"{len(quiet)} container{'s' if len(quiet) > 1 else ''} without published ports ({names})")
+    if not rows and not rest:
+        rest.append("no open TCP ports")
+    if rest:
+        rows.append(c(DIM, "+ " + ", ".join(rest)))
+    return [r.rstrip() for r in rows]
 
 
 # ---------------------------------------------------------------- collect + render
@@ -626,8 +637,13 @@ def host_node(label, alias, ctx):
     n = node(cells, mm, "ok" if h["ping"] is not None else "off")
     svc = ctx["services"].get(alias)
     if svc:
+        parent = n
+        if p and p["pve"]:
+            # keep the host's own ports apart from its VMs
+            parent = node(c(DIM, "services of this host"), None)
+            n["children"].append(parent)
         for row in services_rows(svc):
-            n["children"].append(node(row, None))
+            parent["children"].append(node(row, None))
     return n
 
 

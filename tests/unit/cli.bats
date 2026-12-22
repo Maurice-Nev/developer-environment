@@ -159,3 +159,22 @@ PY
 	run "$REPO/bin/dev" lab bogus
 	[ "$status" -eq 2 ]
 }
+
+@test "nettree --services: one row per service, containers not listed twice (needs python3)" {
+	command -v python3 >/dev/null || skip "python3 not available"
+	run env NO_COLOR=1 python3 - "$REPO/lib" <<'PY'
+import sys; sys.path.insert(0, sys.argv[1])
+import nettree as n
+n.COLOR = False
+svc = n.parse_services('ss LISTEN 0 4096 0.0.0.0:22 0.0.0.0:* users:(("sshd",pid=1,fd=3))\n'
+                       'ss LISTEN 0 4096 0.0.0.0:8080 0.0.0.0:*\n'
+                       'ss LISTEN 0 4096 127.0.0.1:631 0.0.0.0:*\n'
+                       'ct web|0.0.0.0:8080->3000/tcp\nct quiet|\n')
+print("\n".join(n.services_rows(svc)))
+PY
+	[ "$status" -eq 0 ]
+	[ "${#lines[@]}" -eq 3 ]
+	[[ "${lines[0]}" == "22 "*"ssh"*"sshd" ]]
+	[[ "${lines[1]}" == "8080"*"web"*"container" ]]
+	[[ "${lines[2]}" == "+ 1 local only, 1 container without published ports (quiet)" ]]
+}
