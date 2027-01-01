@@ -1,4 +1,4 @@
-names: lab labstatus certs fwd run
+names: lab labstatus labdisk certs fwd run
 labstatus, sshz run, fwd, certs - your homelab (also: dev lab ...)
 
 STATUS (read-only)
@@ -14,6 +14,18 @@ STATUS (read-only)
                          every 5 minutes only
   Colors: yellow from 80% disk/RAM or 80% load, red from 90% / 150%.
   Updates count what apt knew at its last list refresh.
+
+DISK ACTIVITY (live, read-only)
+  labdisk HOST HOST ...  every disk of these hosts, refreshed every 2 s, to compare
+                         them side by side: read/write MB/s, IOPS, wait (latency in
+                         ms), busy (share of time the disk worked; bar like htop,
+                         100% = saturated), peak since start, fill level
+  labdisk GROUP | all    a whole group, or every host (default)
+  labdisk -i 5 ...       another interval;  Ctrl+C ends
+  "used for" shows what is on a disk (mount points, zfs, lvm). Network shares
+  (cifs/nfs) have no disk on the client: their load shows on the host that has
+  the disk (e.g. pve for VM disks and ZFS pools). One SSH connection per host
+  stays open and reads /proc/diskstats; nothing is changed.
 
 RUN A COMMAND ON SEVERAL SERVERS
   sshz run TARGET 'CMD'  runs CMD on all of them in parallel, after asking

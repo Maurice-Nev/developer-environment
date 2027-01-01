@@ -4,6 +4,9 @@
 usage: lab.py status [TARGET] [--watch [SEC]]
                                          uptime, load, RAM, disks, updates, reboot;
                                          --watch: live view (default every 5 s)
+       lab.py disk [TARGET...] [--interval S]
+                                         live disk activity per host, like htop
+                                         (MB/s, IOPS, latency, busy %, fill level)
        lab.py run [-y] [--timeout S] TARGET COMMAND
                                          run COMMAND on hosts in parallel (asks first)
        lab.py certs [list|add HOST[:PORT]|rm HOST[:PORT]]
@@ -298,6 +301,185 @@ def render_status(targets, results, trends=None):
     return "\n".join(lines)
 
 
+
+
+# ---------------------------------------------------------------- disk
+
+# Streams one sample per interval over a single SSH connection: the disks
+# once (lsblk), then /proc/diskstats and df each round. Read-only.
+DISK_PROBE = r"""
+lsblk -Pno NAME,PKNAME,TYPE,FSTYPE,MOUNTPOINT 2>/dev/null | sed 's/^/L /'
+while :; do
+  echo "T $(cut -d' ' -f1 /proc/uptime)"
+  cat /proc/diskstats
+  df -Pk -x tmpfs -x devtmpfs -x overlay -x squashfs -x efivarfs 2>/dev/null |
+    awk 'NR>1 {gsub("%","",$5); print "D", $1, $5, $4, $6}'
+  echo E
+  sleep %INTERVAL%
+done
+"""
+WHOLE_DISK = re.compile(r"^(sd[a-z]+|vd[a-z]+|xvd[a-z]+|hd[a-z]+|nvme\d+n\d+|mmcblk\d+)$")
+
+
+def parse_lsblk(lines):
+    """lsblk -P lines -> (set of whole disks, {disk: [where...]})."""
+    rows = [dict(re.findall(r'(\w+)="([^"]*)"', l)) for l in lines]
+    parent = {r.get("NAME"): r.get("PKNAME", "") for r in rows}
+    disks = {r["NAME"] for r in rows if r.get("TYPE") == "disk"}
+    where = {d: [] for d in disks}
+    for r in rows:
+        label = r.get("MOUNTPOINT") or ("zfs" if r.get("FSTYPE") == "zfs_member" else
+                                        "lvm" if r.get("FSTYPE") == "LVM2_member" else "")
+        if not label:
+            continue
+        top, seen = r.get("NAME"), set()
+        while parent.get(top) and top not in seen:
+            seen.add(top)
+            top = parent[top]
+        if top in where and label not in where[top]:
+            where[top].append(label)
+    return disks, where
+
+
+class DiskWatcher:
+    """One SSH connection per host; keeps the newest computed rates."""
+
+    def __init__(self, host, interval):
+        import threading
+        self.host, self.interval = host, interval
+        self.rates, self.df, self.error, self.peak = None, {}, "", {}
+        self.disks, self.where = set(), {}
+        self.proc = subprocess.Popen(
+            ["ssh", "-n", *SSH_OPTS, "-o", "ServerAliveInterval=15", "-o", "RequestTTY=no", host,
+             DISK_PROBE.replace("%INTERVAL%", str(interval))],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def _read(self):
+        lsblk, prev, block, t = [], None, [], None
+        for line in self.proc.stdout:
+            tag, _, rest = line.rstrip("\n").partition(" ")
+            if tag == "L":
+                lsblk.append(rest)
+            elif tag == "T":
+                if lsblk and not self.disks:
+                    self.disks, self.where = parse_lsblk(lsblk)
+                t, block = float(rest or 0), []
+            elif tag == "E":
+                stats, df = {}, {}
+                for l in block:
+                    f = l.split()
+                    if f[0] == "D" and len(f) >= 5:
+                        df[f[4]] = (int(f[2]), int(f[3]), f[1])
+                    elif len(f) >= 14 and (f[2] in self.disks if self.disks else WHOLE_DISK.match(f[2])):
+                        stats[f[2]] = [int(x) for x in f[3:14]]
+                self.df = df
+                if prev and t > prev[0]:
+                    self.rates = self._rates(prev[1], stats, t - prev[0])
+                prev = (t, stats)
+            else:
+                block.append(line)
+        err = self.proc.stderr.read().strip().splitlines()
+        self.error = (err or ["connection closed"])[-1][:80]
+
+    def _rates(self, old, new, dt):
+        out = {}
+        for d, n in new.items():
+            o = old.get(d)
+            if not o:
+                continue
+            # diskstats: reads, r-merged, r-sectors, r-ms, writes, w-merged,
+            # w-sectors, w-ms, in-flight, io-ms, weighted-ms
+            rd, wr = n[0] - o[0], n[4] - o[4]
+            busy = min(100.0, (n[9] - o[9]) / (dt * 10))
+            out[d] = {
+                "rmb": (n[2] - o[2]) * 512 / dt / 1e6, "wmb": (n[6] - o[6]) * 512 / dt / 1e6,
+                "riops": rd / dt, "wiops": wr / dt,
+                "await": ((n[3] - o[3]) + (n[7] - o[7])) / (rd + wr) if rd + wr else 0.0,
+                "busy": busy,
+            }
+            self.peak[d] = max(self.peak.get(d, 0.0), busy)
+        return out
+
+    def stop(self):
+        if self.proc.poll() is None:
+            self.proc.terminate()
+
+
+def busy_bar(pct, width=16):
+    filled = int(round(pct / 100 * width))
+    return c(level(pct, 50, 90), "█" * filled) + c(DIM, "·" * (width - filled)) + f" {pct:>3.0f}%"
+
+
+def disk_fill(watcher, disk):
+    """Fullest filesystem on this disk (from df), e.g. '97%'."""
+    best = None
+    for mnt in watcher.where.get(disk, []):
+        if mnt in watcher.df:
+            pct = watcher.df[mnt][0]
+            best = pct if best is None else max(best, pct)
+    return c(level(best, 80, 90), f"{best}%") if best is not None else c(DIM, "-")
+
+
+def render_disks(targets, watchers, interval):
+    rows = []
+    for _, host in targets:
+        w = watchers[host]
+        if w.rates is None:
+            state = c(RED, "unreachable: " + w.error) if w.error else c(DIM, "measuring ...")
+            rows.append([c(BOLD, host), state])
+            continue
+        rows.append([c(BOLD, host)])
+        if not w.rates:
+            rows.append(["", c(DIM, "no local disks (network shares only)")])
+        for d in sorted(w.rates):
+            r = w.rates[d]
+            where = ", ".join(w.where.get(d, [])) or "-"
+            if len(where) > 26:
+                where = where[:25] + "…"
+            idle = r["busy"] < 1 and r["rmb"] < 0.05 and r["wmb"] < 0.05
+            fmt = (lambda x: c(DIM, x)) if idle else (lambda x: x)
+            rows.append([
+                "  " + fmt(d), fmt(where),
+                fmt(f"{r['rmb']:7.1f}"), fmt(f"{r['wmb']:7.1f}"),
+                fmt(f"{r['riops']:5.0f} / {r['wiops']:<5.0f}"),
+                fmt(f"{r['await']:6.1f}"),
+                busy_bar(r["busy"]), c(DIM, f"{w.peak.get(d, 0):>3.0f}%"),
+                disk_fill(w, d),
+            ])
+    head = ["host / disk", "used for", "read MB/s", "write MB/s", "IOPS r / w", "wait ms",
+            "busy", "peak", "full"]
+    return table(rows, head)
+
+
+def cmd_disk(args):
+    interval, rest = 2, []
+    while args:
+        a = args.pop(0)
+        if a in ("-i", "--interval", "-n") and args and args[0].isdigit():
+            interval = max(1, int(args.pop(0)))
+        elif a.startswith("-"):
+            die(f"disk: unknown option {a}", 2)
+        else:
+            rest.append(a)
+    targets = resolve_targets(",".join(rest) or "all")
+    watchers = {h: DiskWatcher(h, interval) for _, h in targets}
+    try:
+        while True:
+            time.sleep(interval)
+            frame = render_disks(targets, watchers, interval)
+            sys.stdout.write("\033[H\033[2J" + frame + "\n\n" + c(
+                DIM, f"{time.strftime('%H:%M:%S')}  every {interval} s, Ctrl+C ends.  busy = share of "
+                     "time the disk was working (100% = saturated); peak = highest since start; "
+                     "full = fullest filesystem on it. Network shares (cifs/nfs) count on the host "
+                     "that has the disk.") + "\n")
+            sys.stdout.flush()
+    except KeyboardInterrupt:
+        print()
+        return 0
+    finally:
+        for w in watchers.values():
+            w.stop()
 
 
 # ---------------------------------------------------------------- run
@@ -694,7 +876,7 @@ def main(argv):
         print(__doc__.strip())
         return 0
     cmd, args = argv[1], argv[2:]
-    handlers = {"status": cmd_status, "run": cmd_run, "certs": cmd_certs, "fwd": cmd_fwd, "myip": cmd_myip}
+    handlers = {"status": cmd_status, "disk": cmd_disk, "run": cmd_run, "certs": cmd_certs, "fwd": cmd_fwd, "myip": cmd_myip}
     if cmd not in handlers:
         die(f"unknown command '{cmd}'\n\n{__doc__.strip()}", 2)
     return handlers[cmd](args)
