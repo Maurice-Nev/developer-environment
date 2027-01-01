@@ -784,78 +784,154 @@ def copy_local(src_host, src, dst_host, dst, fs):
 
 # ---------------------------------------------------------------- guided copy
 
-# Folders worth offering on a host: home and the mounted file systems (depth 4,
-# hidden folders left out). Network shares can be slow: each listing stops
-# after 20 s. Read-only.
-LIST_DIRS = r"""
-{ echo "$HOME"; for d in /mnt /media /run/media /srv /data; do [ -d "$d" ] && echo "$d"; done
-  df -P -x tmpfs -x devtmpfs -x overlay -x squashfs -x efivarfs 2>/dev/null | awk 'NR>1 {print $6}' |
-    grep -v -E '^/($|boot|run/host|usr|etc|var|proc|sys|dev)'
-} | awk '!seen[$0]++' | while read -r r; do
-  timeout 20 find "$r" -maxdepth 4 -type d -not -path '*/.*' 2>/dev/null
-done | awk '!seen[$0]++' | head -n 30000
+# Folder browser: one listing per step (the folder's subfolders), over one SSH
+# master per host. Read-only.
+LIST_ONE = r"""cd -- %PATH% 2>/dev/null || exit 3
+pwd
+find . -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sed 's|^\./||' | LC_ALL=C sort
 """
+# "search below here": every folder up to 5 levels down, hidden ones left out.
+LIST_DEEP = r"""timeout 20 find %PATH% -mindepth 1 -maxdepth 5 -type d -not -path '*/.*' 2>/dev/null | head -n 30000"""
+
+USE, UP, DEEP = "✔ use this folder", "..", "⌕ search below here"
 
 
-def fzf_pick(lines, prompt, header, preview=None, allow_query=False):
-    """fzf on LINES; returns the chosen line (or the typed text with
-    allow_query when nothing matches), None when cancelled."""
+def fzf_pick(lines, prompt, header, preview=None, query_ok=False, expect=(), query=""):
+    """fzf on LINES (shown up to a tab, see --with-nth). Returns (key, line,
+    query): line is None when cancelled or, with query_ok, nothing matched."""
     cmd = ["fzf", "--prompt", prompt, "--header", header, "--height", "80%", "--reverse",
-           "--no-multi"]
-    if allow_query:
+           "--no-multi", "--delimiter", "\t", "--with-nth", "1", "--query", query]
+    if query_ok:
         # Alt+Enter takes the typed text even when it matches a listed folder
         cmd += ["--print-query", "--bind", "alt-enter:print-query"]
+    if expect:
+        cmd += ["--expect", ",".join(expect)]
     if preview:
         cmd += ["--preview", preview, "--preview-window", "right,45%,border-left"]
     p = subprocess.run(cmd, input="\n".join(lines) + "\n", capture_output=True, text=True)
-    out = p.stdout.rstrip("\n").split("\n") if p.stdout else []
-    if allow_query:
-        query, pick = (out + ["", ""])[:2]
-        if p.returncode == 0 and pick:
-            return pick
-        if p.returncode in (0, 1) and query.startswith("/"):
-            return query.rstrip("/")
-        return None
-    return out[0] if p.returncode == 0 and out else None
+    out = p.stdout.split("\n")
+    typed = out.pop(0) if query_ok and out else ""
+    key = out.pop(0) if expect and out else ""
+    line = out[0] if p.returncode == 0 and out and out[0] else None
+    if p.returncode not in (0, 1):
+        return None, None, None          # Esc / Ctrl+C
+    return key, line, typed
 
 
 def guided_host(prompt, header):
     hosts = nt.ssh_hosts()
     lines = [f"{LOCAL:<12} this machine"] + [f"{h:<12} {g}" for g, h in hosts]
-    pick = fzf_pick(lines, prompt, header)
+    _, pick, _ = fzf_pick(lines, prompt, header)
     return pick.split()[0] if pick else None
 
 
+class Browser:
+    """Runs the listing scripts here or on a host (through one SSH master)."""
+
+    def __init__(self, host, ctl):
+        self.host, self.ctl = host, ctl
+
+    def run(self, script, timeout=60):
+        if self.host == LOCAL:
+            return run_on(LOCAL, script, timeout)[1]
+        p = subprocess.run(["ssh", "-n", *SSH_OPTS, "-o", "ControlMaster=auto", "-o", f"ControlPath={self.ctl}",
+                            "-o", "ControlPersist=120", self.host, script],
+                           capture_output=True, text=True, timeout=timeout + 30)
+        return p.stdout
+
+    def preview(self):
+        if self.host == LOCAL:
+            return "ls -lah --group-directories-first -- {2} 2>/dev/null | head -60"
+        # fzf quotes {2} for the local shell; this helper quotes it again for
+        # the remote one.
+        helper = os.path.join(os.path.dirname(self.ctl), "preview.sh")
+        with open(helper, "w") as f:
+            f.write("#!/bin/sh\n"
+                    "p=$(printf '%s' \"$1\" | sed \"s/'/'\\\\\\\\''/g\")\n"
+                    f"exec ssh -o ControlPath={sh_q(self.ctl)} -o BatchMode=yes {sh_q(self.host)} "
+                    "\"ls -lah --group-directories-first -- '$p' 2>/dev/null | head -60\"\n")
+        return f"sh {sh_q(helper)} {{2}}"
+
+    def listing(self, path):
+        """(real path, subfolders) or (None, [])."""
+        out = self.run(LIST_ONE.replace("%PATH%", sh_q(path)) if path else
+                       LIST_ONE.replace("cd -- %PATH% 2>/dev/null", "cd"))
+        lines = out.splitlines()
+        if not lines or not lines[0].startswith("/"):
+            return None, []
+        subs = lines[1:]
+        return lines[0], [d for d in subs if not d.startswith(".")] + [d for d in subs if d.startswith(".")]
+
+
 def guided_dir(host, ctl, prompt, header, allow_new):
-    print(c(DIM, f"listing folders on {where(host)} ..."), file=sys.stderr)
-    if host == LOCAL:
-        code, out, _ = run_on(LOCAL, LIST_DIRS, 120)
-        preview = "ls -lah --group-directories-first {} 2>/dev/null | head -60"
-    else:
-        p = subprocess.run(["ssh", "-n", *SSH_OPTS, "-o", "ControlMaster=auto", "-o", f"ControlPath={ctl}",
-                            "-o", "ControlPersist=120", host, LIST_DIRS],
-                           capture_output=True, text=True, timeout=180)
-        out = p.stdout
-        preview = (f"ssh -o ControlPath={sh_q(ctl)} -o BatchMode=yes {sh_q(host)} "
-                   "ls -lah --group-directories-first -- {} 2>/dev/null | head -60")
-    dirs = [d for d in out.splitlines() if d.strip()]
-    if not dirs:
-        die(f"copy: found no folders on {where(host)}")
-    return fzf_pick(dirs, prompt, header, preview, allow_query=allow_new)
+    """Browse folders on HOST. Returns the chosen folder (or, with allow_new,
+    a typed path that does not exist yet), None when cancelled."""
+    b = Browser(host, ctl)
+    print(c(DIM, f"connecting to {where(host)} ..."), file=sys.stderr)
+    cur, subs = b.listing(None)
+    if cur is None:
+        die(f"copy: cannot list folders on {where(host)}")
+    query = ""
+    keys_help = "Enter/→ open · ←/.. up · type /path to jump" + (" · new folder: type its name, Alt+Enter" if allow_new else "")
+    while True:
+        lines = [f"{USE}  {cur}\t{cur}", f"{UP}\t{os.path.dirname(cur) or '/'}", f"{DEEP}\t{cur}"]
+        lines += [f"{d}/\t{cur.rstrip('/')}/{d}" for d in subs]
+        key, line, typed = fzf_pick(lines, prompt, f"{header}\n{keys_help}", b.preview(),
+                                    query_ok=True, expect=("left", "right"), query=query)
+        query = ""
+        if key is None and line is None and typed is None:
+            return None
+        target = None
+        if key == "left":
+            if typed:                      # ← moved the cursor in the query: keep it
+                query = typed
+                continue
+            target = os.path.dirname(cur) or "/"
+        elif line is None:
+            if not typed:
+                return None
+            path = typed if typed.startswith("/") else f"{cur.rstrip('/')}/{typed}"
+            real, s2 = b.listing(path)
+            if real is not None and real.rstrip("/") == os.path.normpath(path).rstrip("/"):
+                cur, subs = real, s2        # an existing folder: go there
+                continue
+            if allow_new:
+                return os.path.normpath(path)
+            query = typed
+            continue
+        else:
+            label, _, full = line.partition("\t")
+            if label.startswith(USE) and key != "right":
+                return cur
+            if label.startswith(DEEP):
+                print(c(DIM, f"searching below {cur} ..."), file=sys.stderr)
+                found = [f"{d}\t{d}" for d in b.run(LIST_DEEP.replace("%PATH%", sh_q(cur)), 30).splitlines() if d]
+                if not found:
+                    continue
+                _, pick, _ = fzf_pick(found, prompt, f"folders below {cur}: Enter opens it", b.preview())
+                target = pick.partition("\t")[2] if pick else None
+                if not target:
+                    continue
+            else:
+                target = full
+        real, s2 = b.listing(target)
+        if real is not None:
+            cur, subs = real, s2
 
 
 def copy_guided():
     """Pick source and target with fzf; returns [SRC, DEST] specs or None."""
     if not (sys.stdin.isatty() and shutil.which("fzf")):
         die("copy: the guided mode needs a terminal and fzf; or: copy HOST:/SRC HOST:/DEST", 2)
-    ctl_dir = tempfile.mkdtemp(prefix="devenv-labcopy-")
+    # short folder: a unix socket path may not exceed ~100 bytes
+    ctl_dir = tempfile.mkdtemp(prefix="lc-", dir="/tmp" if os.path.isdir("/tmp") else None)
     ctl = os.path.join(ctl_dir, "%C")
     try:
         src_host = guided_host("from> ", "1/4  copy FROM which machine?  (type to search, Enter picks)")
         if not src_host:
             return None
         src = guided_dir(src_host, ctl, f"{where(src_host)}:from> ",
-                         "2/4  which FOLDER?  (type to search; preview right; Enter picks)", False)
+                         "2/4  which FOLDER?  (type to search; preview right)", False)
         if not src:
             return None
         dst_host = guided_host("to> ", f"3/4  copy {src} TO which machine?")
@@ -863,8 +939,7 @@ def copy_guided():
             return None
         base = os.path.basename(src.rstrip("/")) or "root"
         picked = guided_dir(dst_host, ctl, f"{where(dst_host)}:into> ",
-                            f"4/4  INTO which folder? '{base}' goes inside it. Pick one, or type a new "
-                            "path (/...): Enter if nothing matches, Alt+Enter always", True)
+                            f"4/4  INTO which folder? '{base}' goes inside it", True)
         if not picked:
             return None
         dst = picked if os.path.basename(picked) == base else f"{picked.rstrip('/')}/{base}"

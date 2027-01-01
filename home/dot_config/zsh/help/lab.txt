@@ -29,10 +29,14 @@ DISK ACTIVITY (live, read-only)
 
 COPY BETWEEN SERVERS (labcopy)
   labcopy                guided: pick the machine (a server or "local" = this one),
-                         then the folder with fuzzy search and a preview, then the
-                         target the same way (pick a folder, or type a new path:
-                         Enter if nothing matches, Alt+Enter always). Shows the
-                         finished command for next time.
+                         then browse to the folder (starts in the home folder,
+                         preview on the right), then the target the same way.
+                         Shows the finished command for next time.
+    Enter or →           open the folder          ← or ..   one level up
+    ✔ use this folder    take the folder you are in
+    ⌕ search below here  fuzzy search all folders up to 5 levels down
+    type /some/path      jump there (Enter when nothing in the list matches)
+    target only: type a new name or /path and press Alt+Enter: it is created
   labcopy HOST:/SRC HOST:/DEST
                          copy the folder SRC (its content) into DEST. First a read-only
                          look: size, files, free space at the target, file system,
