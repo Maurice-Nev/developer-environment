@@ -33,7 +33,7 @@ IGNORE="grep ls man"
 
 @test "server cheat shows every command that works on servers" {
 	# workstation-only: need dev or mise
-	local workstation="mcurrent minstall mupgrade mdoctor nettree labstatus labdisk certs fwd myip"
+	local workstation="mcurrent minstall mupgrade mdoctor nettree labstatus labdisk labcopy certs fwd myip"
 	local missing=() n have
 	have="$(shown "$REPO/remote/zsh/remote.zsh")"
 	while IFS= read -r n; do

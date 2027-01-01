@@ -7,6 +7,10 @@ usage: lab.py status [TARGET] [--watch [SEC]]
        lab.py disk [TARGET...] [--interval S]
                                          live disk activity per host, like htop
                                          (MB/s, IOPS, latency, busy %, fill level)
+       lab.py copy HOST:SRC HOST:DEST [-y]  copy a folder between hosts; the data
+                                         goes from server to server (rsync), never
+                                         through here; runs on, resumable
+       lab.py copy status [--watch] | log ID | stop ID | forget ID
        lab.py run [-y] [--timeout S] TARGET COMMAND
                                          run COMMAND on hosts in parallel (asks first)
        lab.py certs [list|add HOST[:PORT]|rm HOST[:PORT]]
@@ -482,6 +486,363 @@ def cmd_disk(args):
             w.stop()
 
 
+# ---------------------------------------------------------------- copy
+
+COPY_STATE = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")),
+                          "devenv", "labcopy.tsv")
+COPY_DIR = "$HOME/.local/state/devenv-labcopy"   # on the host that runs the job
+SMB_FS = ("smb2", "cifs", "smb", "smbfs")
+
+
+def sh_q(text):
+    import shlex
+    return shlex.quote(text)
+
+
+def split_spec(spec):
+    host, sep, path = spec.partition(":")
+    if not sep or not host or not path.startswith("/"):
+        die(f"copy: '{spec}' is not HOST:/absolute/path", 2)
+    return host, path.rstrip("/") or "/"
+
+
+def ssh_target(host):
+    """user, hostname, port as ssh resolves HOST here (no connection)."""
+    out = subprocess.run(["ssh", "-G", host], capture_output=True, text=True).stdout
+    cfg = {}
+    for line in out.splitlines():
+        k, _, v = line.partition(" ")
+        cfg.setdefault(k, v)
+    return cfg.get("user", ""), cfg.get("hostname", host), cfg.get("port", "22")
+
+
+def known_key_lines(host):
+    """Our known_hosts lines for HOST (stored under its name, HostKeyAlias)."""
+    extra = ["-f", os.environ["DEVENV_SSH_KNOWN_HOSTS"]] if os.environ.get("DEVENV_SSH_KNOWN_HOSTS") else []
+    out = subprocess.run(["ssh-keygen", "-F", host, *extra], capture_output=True, text=True).stdout
+    return [f"{host} {l.split(None, 1)[1]}" for l in out.splitlines()
+            if l.strip() and not l.startswith(("#", "@"))]
+
+
+def probe_kv(out):
+    kv = {}
+    for line in out.splitlines():
+        k, _, v = line.partition("=")
+        kv.setdefault(k.strip(), v.strip())
+    return kv
+
+
+def human_bytes(n):
+    n = float(n)
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if n < 1024 or unit == "TB":
+            return f"{n:.0f} {unit}" if unit == "B" else f"{n:.1f} {unit}"
+        n /= 1024
+    return f"{n:.1f} TB"
+
+
+def rsync_opts(dest_fs):
+    # Never --delete: the source stays; files already there with the same size
+    # and time are skipped, so a second run resumes.
+    opts = ["-rlt", "--partial", "--info=progress2", "--no-human-readable"]
+    if dest_fs in SMB_FS:
+        opts.append("--modify-window=2")     # SMB keeps times with 2 s steps
+    else:
+        opts.append("-p")                    # permissions where the target has them
+    return opts
+
+
+def copy_plan(src_host, src, dst_host, dst):
+    """Read-only look at both sides. Returns a dict with what it found."""
+    src_probe = f"""p={sh_q(src)}
+[ -d "$p" ] || {{ echo missing=yes; exit 0; }}
+echo "size=$(timeout 120 du -sb "$p" 2>/dev/null | cut -f1)"
+echo "files=$(timeout 120 find "$p" -type f 2>/dev/null | wc -l)"
+echo "rsync=$(command -v rsync)"
+"""
+    dst_probe = f"""p={sh_q(dst)}; q="$p"
+while [ ! -d "$q" ]; do q=$(dirname "$q"); done
+[ -d "$p" ] && echo exists=yes
+echo "parent=$q"
+echo "free=$(df -Pk "$q" | awk 'NR==2 {{print $4}}')"
+echo "fs=$(stat -f -c %T "$q")"
+[ -w "$q" ] && echo writable=yes
+[ -d "$p" ] && echo "have=$(timeout 120 du -sb "$p" 2>/dev/null | cut -f1)"
+echo "rsync=$(command -v rsync)"
+"""
+    with ThreadPoolExecutor(2) as pool:
+        fs_ = pool.submit(ssh, src_host, src_probe, 300)
+        fd_ = pool.submit(ssh, dst_host, dst_probe, 300)
+        (cs, outs, errs), (cd, outd, errd) = fs_.result(), fd_.result()
+    if cs != 0 and not outs:
+        die(f"copy: no SSH login to {src_host}: {(errs.strip().splitlines() or ['?'])[-1]}")
+    if cd != 0 and not outd:
+        die(f"copy: no SSH login to {dst_host}: {(errd.strip().splitlines() or ['?'])[-1]}")
+    return probe_kv(outs), probe_kv(outd)
+
+
+def copy_load():
+    try:
+        with open(COPY_STATE) as f:
+            return [l.rstrip("\n").split("\t") for l in f if l.count("\t") >= 4]
+    except OSError:
+        return []
+
+
+def copy_save(rows):
+    os.makedirs(os.path.dirname(COPY_STATE), exist_ok=True)
+    with open(COPY_STATE, "w") as f:
+        for r in rows:
+            f.write("\t".join(r) + "\n")
+
+
+def copy_start(args):
+    yes = False
+    specs = []
+    for a in args:
+        if a in ("-y", "--yes"):
+            yes = True
+        elif a.startswith("-"):
+            die(f"copy: unknown option {a}", 2)
+        else:
+            specs.append(a)
+    if len(specs) != 2:
+        die("usage: copy HOST:/SRC HOST:/DEST [-y]   e.g. copy immich:/mnt/hdd/filme immich:/mnt/ugreen-nas/filme", 2)
+    (src_host, src), (dst_host, dst) = split_spec(specs[0]), split_spec(specs[1])
+    known = {h for _, h in nt.ssh_hosts()}
+    for h in (src_host, dst_host):
+        if h not in known:
+            die(f"copy: '{h}' is not in ~/.ssh/config.d (sshz add)")
+    same = src_host == dst_host
+    if same and (dst == src or dst.startswith(src + "/")):
+        die("copy: the target is inside the source")
+
+    print(c(DIM, f"looking at {src_host}:{src} and {dst_host}:{dst} (read-only) ..."))
+    ps, pd = copy_plan(src_host, src, dst_host, dst)
+    if ps.get("missing"):
+        die(f"copy: {src_host}:{src} does not exist")
+    problems = []
+    if not ps.get("rsync"):
+        problems.append(f"rsync is missing on {src_host}")
+    if not same and not pd.get("rsync"):
+        problems.append(f"rsync is missing on {dst_host}")
+    if not pd.get("writable"):
+        problems.append(f"{dst_host}: {pd.get('parent', dst)} is not writable for the SSH user")
+    size = int(ps["size"]) if ps.get("size", "").isdigit() else None
+    have = int(pd["have"]) if pd.get("have", "").isdigit() else 0
+    free = int(pd["free"]) * 1024 if pd.get("free", "").isdigit() else None
+    if size is not None and free is not None and size - have > free:
+        problems.append(f"not enough space on {dst_host}: needs up to {human_bytes(size - have)}, "
+                        f"{human_bytes(free)} free")
+    if not same:
+        lines = known_key_lines(dst_host)
+        if not lines:
+            problems.append(f"no known host key for {dst_host} here (connect once: sshz {dst_host})")
+        agent = subprocess.run(["ssh-add", "-l"], capture_output=True, text=True)
+        if agent.returncode != 0:
+            problems.append("no SSH agent with your key here (ssh-add ~/.ssh/id_homelab): "
+                            f"{src_host} logs in to {dst_host} with it, forwarded once")
+
+    fs = pd.get("fs", "?")
+    route = (f"on {src_host} itself (both paths are there)" if same else
+             f"{src_host} → {dst_host} directly over SSH (your key is forwarded once for the login)")
+    print()
+    print(table([
+        ["from", f"{src_host}:{src}/", c(DIM, f"{human_bytes(size) if size is not None else 'size unknown (slow to count)'}"
+                                              f", {ps.get('files', '?')} files")],
+        ["to", f"{dst_host}:{dst}/", c(DIM, ("exists, " + human_bytes(have) + " there already") if pd.get("exists")
+                                        else "will be created")],
+        ["target", f"{fs}" + (" (network share: no owners/permissions)" if fs in SMB_FS else ""),
+         c(DIM, f"{human_bytes(free)} free" if free is not None else "")],
+        ["route", route, ""],
+        ["mode", "copy; nothing is deleted; files already there are skipped (resume)", ""],
+    ]))
+    if problems:
+        print()
+        for p_ in problems:
+            print(f"  {c(RED, '●')} {p_}")
+        return 1
+    if not yes and not confirm(f"\nstart the copy on {src_host}?"):
+        print("nothing started")
+        return 0
+
+    job = time.strftime("%Y%m%d-%H%M%S") + "-" + os.urandom(2).hex()
+    user, hostname, port = ssh_target(dst_host)
+    target = f"{src.rstrip('/')}/" if src != "/" else "/"
+    if same:
+        dest_arg = sh_q(dst + "/")
+        e_opt = ""
+        master = ""
+        master_exit = ""
+        known_file = ""
+    else:
+        dest_arg = sh_q(f"{user + '@' if user else ''}{hostname}:{dst}/")
+        ssh_common = (f"-o BatchMode=yes -o StrictHostKeyChecking=yes -o HostKeyAlias={sh_q(dst_host)} "
+                      f"-o UserKnownHostsFile=\"$J/known_hosts\" -p {sh_q(port)}")
+        known_file = "cat > known_hosts <<'DEVENV_KNOWN'\n" + "\n".join(known_key_lines(dst_host)) + "\nDEVENV_KNOWN\n"
+        # The master logs in with the forwarded key and stays up on its own;
+        # rsync's ssh reuses it, so the copy does not need this session.
+        master = (f"ssh -M -S \"$J/ctl\" -fN -o ControlPersist=yes {ssh_common} "
+                  f"{sh_q((user + '@' if user else '') + hostname)} || "
+                  f"{{ echo 'labcopy: {src_host} cannot log in to {dst_host}' >&2; exit 3; }}\n")
+        e_opt = f"-e \"ssh -S $J/ctl {ssh_common}\""
+        master_exit = f"ssh -S \"$J/ctl\" -O exit x >/dev/null 2>&1\n"
+        if dst_host and "mkdir" not in e_opt:
+            pass
+    mkdir_dest = (f"mkdir -p {sh_q(dst)}" if same else
+                  f"ssh -S \"$J/ctl\" {ssh_common} {sh_q((user + '@' if user else '') + hostname)} "
+                  f"mkdir -p {sh_q(sh_q(dst))}")
+    opts = " ".join(rsync_opts(fs))
+    run_sh = f"""#!/bin/sh
+J="$(cd "$(dirname "$0")" && pwd)"
+cd "$J"
+echo $$ > pid
+{mkdir_dest} 2>>error.log
+rsync {opts} {e_opt} {sh_q(target)} {dest_arg} >progress.log 2>>error.log
+echo $? > exit
+{master_exit}"""
+    launcher = f"""set -e
+J="{COPY_DIR}/{job}"
+mkdir -p "$J"
+cd "$J"
+{known_file}cat > run.sh <<'DEVENV_RUN'
+{run_sh}
+DEVENV_RUN
+printf '%s\\n' {sh_q(f"{src_host}:{src}")} {sh_q(f"{dst_host}:{dst}")} > info
+{master}setsid nohup sh "$J/run.sh" >/dev/null 2>&1 </dev/null &
+echo started
+"""
+    cmd = ["ssh", "-n", *SSH_OPTS] + ([] if same else ["-A"]) + [src_host, launcher]
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    if "started" not in p.stdout:
+        die(f"copy: could not start on {src_host}: {(p.stderr.strip().splitlines() or ['?'])[-1]}")
+    rows = copy_load()
+    rows.append([job, src_host, f"{src_host}:{src}", f"{dst_host}:{dst}", time.strftime("%Y-%m-%d %H:%M")])
+    copy_save(rows)
+    print(c(GREEN, f"started: job {job} on {src_host}") +
+          c(DIM, "  (runs on there; laptop may sleep).  labcopy status [--watch] · labcopy log "
+                 f"{job} · labcopy stop {job}"))
+    return 0
+
+
+COPY_STATUS = r"""J="%DIR%/%JOB%"
+[ -d "$J" ] || { echo state=gone; exit 0; }
+if [ -f "$J/exit" ]; then echo "state=done"; echo "exit=$(cat "$J/exit")"
+elif kill -0 "$(cat "$J/pid" 2>/dev/null)" 2>/dev/null; then echo state=running
+else echo state=dead; fi
+echo "progress=$(tail -c 600 "$J/progress.log" 2>/dev/null | tr '\r' '\n' | grep . | tail -n1)"
+echo "error=$(grep -v '^$' "$J/error.log" 2>/dev/null | tail -n1)"
+"""
+
+
+def parse_progress(line):
+    """rsync --info=progress2: '  123456789  45%   12.34MB/s    0:12:34 (xfr#5, ...)'."""
+    # newer rsync writes "5000003B 100% 993447000B/s" with --no-human-readable
+    m = re.match(r"\s*([\d,]+)B?\s+(\d+)%\s+(\S+)\s+(\d+:\d+:\d+)", line or "")
+    if not m:
+        return None
+    speed = m.group(3)
+    num = re.match(r"^([\d,.]+)B?/s$", speed)
+    if num:
+        speed = human_bytes(float(num.group(1).replace(",", ""))) + "/s"
+    return int(m.group(1).replace(",", "")), int(m.group(2)), speed, m.group(4)
+
+
+def copy_status(args):
+    watch = "--watch" in args or "-w" in args
+    rows = copy_load()
+    if not rows:
+        print("no copies started from here (labcopy HOST:SRC HOST:DEST)")
+        return 0
+    while True:
+        def probe(r):
+            script = COPY_STATUS.replace("%DIR%", COPY_DIR).replace("%JOB%", r[0])
+            code, out, err = ssh(r[1], script, 30)
+            return probe_kv(out) if (code == 0 or out) else {"state": "unreachable", "error": err.strip()[-80:]}
+        with ThreadPoolExecutor(8) as pool:
+            states = list(pool.map(probe, rows))
+        table_rows = []
+        for r, st in zip(rows, states):
+            state = st.get("state", "?")
+            prog = parse_progress(st.get("progress", ""))
+            if state == "done":
+                ok = st.get("exit") == "0"
+                label = c(GREEN, "done") if ok else c(RED, f"failed (rsync {st.get('exit')})")
+            elif state == "running":
+                label = c(YELLOW, "running")
+            elif state == "dead":
+                label = c(RED, "stopped") + c(DIM, " (run labcopy again to resume)")
+            else:
+                label = c(DIM, state)
+            if prog and state == "done" and prog[0] == 0 and st.get("exit") == "0":
+                detail = c(DIM, "nothing new to copy: everything was there already")
+            elif prog:
+                done_b, pct, speed, eta = prog
+                bar_w = 20
+                fill = int(pct / 100 * bar_w)
+                bar = c(GREEN, "█" * fill) + c(DIM, "·" * (bar_w - fill))
+                detail = (f"{bar} {pct:>3}%  {human_bytes(done_b)}" +
+                          (f"  {speed}  eta {eta}" if state == "running" else ""))
+            else:
+                detail = c(DIM, "preparing (building the file list) ..." if state == "running" else "")
+            table_rows.append([r[0], label, f"{r[2]} → {r[3]}", detail])
+            if st.get("error") and state != "running" and st.get("exit") != "0":
+                table_rows.append(["", "", c(RED, st["error"][:100]), ""])
+        frame = table(table_rows, ["job", "state", "copy", "progress"])
+        if not watch:
+            print(frame)
+            print(c(DIM, "\nprogress counts the whole transfer; eta is rsync's estimate."))
+            return 0
+        sys.stdout.write("\033[H\033[2J" + frame + "\n\n" +
+                         c(DIM, f"{time.strftime('%H:%M:%S')}  every 5 s, Ctrl+C ends (the copies go on)") + "\n")
+        sys.stdout.flush()
+        try:
+            time.sleep(5)
+        except KeyboardInterrupt:
+            print()
+            return 0
+
+
+def copy_find(job):
+    for r in copy_load():
+        if r[0] == job:
+            return r
+    die(f"copy: no job '{job}' (labcopy status)")
+
+
+def copy_cmd(args):
+    if not args:
+        die("usage: copy HOST:/SRC HOST:/DEST [-y] | copy status [--watch] | copy log ID | copy stop ID | copy forget ID", 2)
+    sub = args[0]
+    if sub == "status":
+        return copy_status(args[1:])
+    if sub in ("log", "stop", "forget"):
+        if len(args) < 2:
+            die(f"usage: copy {sub} ID", 2)
+        r = copy_find(args[1])
+        j = f"{COPY_DIR}/{r[0]}"
+        if sub == "log":
+            code, out, err = ssh(r[1], f'J="{j}"; echo "== errors"; tail -n 20 "$J/error.log" 2>/dev/null; '
+                                       f'echo "== progress"; tail -c 400 "$J/progress.log" 2>/dev/null | '
+                                       f"tr '\\r' '\\n' | grep . | tail -n 3")
+            print(out or err)
+            return 0
+        if sub == "stop":
+            if "-y" not in args and "--yes" not in args and not confirm(f"stop job {r[0]} on {r[1]} (run labcopy again later to resume)?"):
+                return 0
+            code, out, err = ssh(r[1], f'J="{j}"; kill -TERM -- -"$(cat "$J/pid")" 2>/dev/null; '
+                                       f'ssh -S "$J/ctl" -O exit x >/dev/null 2>&1; echo stopped')
+            print(out.strip() or err.strip())
+            return 0
+        # forget: drop from the list; the job folder on the host goes too
+        ssh(r[1], f'J="{j}"; [ -f "$J/exit" ] || ! kill -0 "$(cat "$J/pid" 2>/dev/null)" 2>/dev/null '
+                  f'&& rm -rf "$J"')
+        copy_save([x for x in copy_load() if x[0] != r[0]])
+        print(f"job {r[0]} forgotten")
+        return 0
+    return copy_start(args)
+
+
 # ---------------------------------------------------------------- run
 
 def confirm(question):
@@ -876,7 +1237,7 @@ def main(argv):
         print(__doc__.strip())
         return 0
     cmd, args = argv[1], argv[2:]
-    handlers = {"status": cmd_status, "disk": cmd_disk, "run": cmd_run, "certs": cmd_certs, "fwd": cmd_fwd, "myip": cmd_myip}
+    handlers = {"status": cmd_status, "disk": cmd_disk, "copy": copy_cmd, "run": cmd_run, "certs": cmd_certs, "fwd": cmd_fwd, "myip": cmd_myip}
     if cmd not in handlers:
         die(f"unknown command '{cmd}'\n\n{__doc__.strip()}", 2)
     return handlers[cmd](args)

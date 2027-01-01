@@ -1,0 +1,22 @@
+#!/bin/bash
+# fake ssh for labcopy tests: every host is this machine; HOME=$FAKE_DIR/home-HOST.
+# -G prints user/hostname/port, masters (-fN) and -O succeed at once.
+nostdin=0
+while (($#)); do
+  case "$1" in
+    -G) echo "user tester"; echo "hostname ${2}.fake"; echo "port 22"; exit 0 ;;
+    -O) exit 0 ;;
+    -o|-p|-l|-S|-i|-F|-J|-e) shift 2 ;;
+    -n) nostdin=1; shift ;;
+    -M|-f|-N|-A|-T|-t|-q|-v|-fN) [[ $1 == -fN || $1 == -N ]] && master=1; shift ;;
+    *) break ;;
+  esac
+done
+[[ ${master:-} == 1 ]] && exit 0
+host="${1#*@}"; host="${host%.fake}"; shift
+mkdir -p "$FAKE_DIR/home-$host"
+export HOME="$FAKE_DIR/home-$host"
+if (($# == 1)); then
+  if ((nostdin)); then exec bash -c "$1" </dev/null; else exec bash -c "$1"; fi
+fi
+exec "$@"

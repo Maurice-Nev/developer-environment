@@ -56,7 +56,7 @@ nettree() {
   dev net "$@"
 }
 
-# Homelab helpers (lib/lab.py): labstatus [TARGET], labdisk [TARGET...], certs, fwd HOST [PORT], myip.
+# Homelab helpers (lib/lab.py): labstatus [TARGET], labdisk [TARGET...], labcopy SRC DEST, certs, fwd HOST [PORT], myip.
 _devenv_lab() {
   (( $+commands[dev] )) || { print -u2 "$1: only on the workstation (needs dev)"; return 1 }
   local sub=$2; shift 2
@@ -64,6 +64,7 @@ _devenv_lab() {
 }
 labstatus() { _devenv_lab labstatus status "$@" }
 labdisk()   { _devenv_lab labdisk disk "$@" }
+labcopy()   { _devenv_lab labcopy copy "$@" }
 certs()     { _devenv_lab certs certs "$@" }
 fwd()       { _devenv_lab fwd fwd "$@" }
 myip()      { _devenv_lab myip myip "$@" }
@@ -82,6 +83,11 @@ _fwd() { (( CURRENT == 2 )) && compadd -- ${(u)${(f)"$(_devenv_ssh_names)"}} }
 # labdisk/labstatus: any number of host names
 _labhosts() { compadd -- ${(u)${(f)"$(_devenv_ssh_names)"}} }
 (( $+functions[compdef] )) && compdef _labhosts labdisk labstatus
+_labcopy() {
+  (( CURRENT == 2 )) && compadd -- status log stop forget
+  compadd -S : -- ${(u)${(f)"$(_devenv_ssh_names)"}}
+}
+(( $+functions[compdef] )) && compdef _labcopy labcopy
 
 # _sshz_list: hosts from ~/.ssh/config and its config.d files, grouped by
 # file, with user@address as ssh resolves them (ssh -G, no connection).

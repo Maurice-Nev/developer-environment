@@ -1,4 +1,4 @@
-names: lab labstatus labdisk certs fwd run
+names: lab labstatus labdisk labcopy certs fwd run
 labstatus, sshz run, fwd, certs - your homelab (also: dev lab ...)
 
 STATUS (read-only)
@@ -26,6 +26,24 @@ DISK ACTIVITY (live, read-only)
   (cifs/nfs) have no disk on the client: their load shows on the host that has
   the disk (e.g. pve for VM disks and ZFS pools). One SSH connection per host
   stays open and reads /proc/diskstats; nothing is changed.
+
+COPY BETWEEN SERVERS (labcopy)
+  labcopy HOST:/SRC HOST:/DEST
+                         copy the folder SRC (its content) into DEST. First a read-only
+                         look: size, files, free space at the target, file system,
+                         route; then it asks. -y: without asking
+  Route: same host on both sides -> rsync runs there. Different hosts -> SRC's host
+  sends straight to DEST's host over SSH; the data never passes through this machine.
+  For that login your key is forwarded once (ssh -A, key must be in ssh-add -l);
+  no key is stored on the servers, the target's host key comes from your known_hosts.
+  The copy runs on in the background there (laptop may sleep). Nothing is deleted;
+  files already at the target (same size and time) are skipped, so running the same
+  labcopy again resumes an interrupted copy. SMB targets: no owners/permissions.
+  labcopy status [--watch]  all copies started from here: state, bar, MB, speed, eta
+  labcopy log ID         last errors and progress of a copy
+  labcopy stop ID        stop it (resume later with the same labcopy)
+  labcopy forget ID      drop it from the list (and its job folder on the server)
+  Job folders: ~/.local/state/devenv-labcopy/ID on the host that runs the copy.
 
 RUN A COMMAND ON SEVERAL SERVERS
   sshz run TARGET 'CMD'  runs CMD on all of them in parallel, after asking
