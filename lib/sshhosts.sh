@@ -7,11 +7,15 @@
 # A host managed here is a block like
 #   Host docker
 #       HostName 10.0.10.5
+#       HostKeyAlias docker
 #       User docker
 #       IdentityFile ~/.ssh/id_homelab
 #       IdentitiesOnly yes
 # Lines in a block that are not managed here are kept on edit. Hosts that
 # share a "Host a b c" line lose only their name there on remove/rename.
+# HostKeyAlias = the host's name: ssh stores and checks its host key under
+# the name, so a new IP (same server) needs no new confirmation, while
+# another machine on the old IP still fails the key check.
 # shellcheck shell=bash
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
@@ -19,7 +23,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 SSHHOSTS_DIR="${DEVENV_SSH_CONFIG_D:-$HOME/.ssh/config.d}"
 SSHHOSTS_KNOWN_HOSTS="${DEVENV_SSH_KNOWN_HOSTS:-$HOME/.ssh/known_hosts}"
 # Keys written by this tool (lower case); other lines in a block are kept.
-SSHHOSTS_MANAGED=(hostname user port identityfile identitiesonly)
+SSHHOSTS_MANAGED=(hostname hostkeyalias user port identityfile identitiesonly)
 
 # ---------------------------------------------------------------- reading
 
@@ -95,6 +99,7 @@ _sh_block() {
 	local host="$1" hostname="$2" user="$3" port="$4" key="$5" extra="${6:-}"
 	printf 'Host %s\n' "$host"
 	printf '    HostName %s\n' "$hostname"
+	printf '    HostKeyAlias %s\n' "$host"
 	[[ -n "$user" ]] && printf '    User %s\n' "$user"
 	[[ -n "$port" && "$port" != 22 ]] && printf '    Port %s\n' "$port"
 	if [[ -n "$key" ]]; then
@@ -263,6 +268,25 @@ _sh_after() {
 	_sh_changed
 }
 
+# _sh_known_alias HOST HOSTNAME PORT [OLDNAME]: make sure known_hosts has
+# HOST's key under the name HOST (what HostKeyAlias looks up). Copied from
+# the entries for OLDNAME (rename) or the address; nothing to copy = ssh asks
+# on the first login as usual. No connection is made.
+_sh_known_alias() {
+	local host="$1" hostname="$2" port="${3:-22}" old="${4:-}" from lines
+	[[ -f "$SSHHOSTS_KNOWN_HOSTS" ]] && has ssh-keygen || return 0
+	ssh-keygen -F "$host" -f "$SSHHOSTS_KNOWN_HOSTS" 2>/dev/null | grep -q '^[^#]' && return 0
+	for from in ${old:+"$old"} "$hostname"; do
+		[[ "$from" == "$hostname" && "$port" != 22 ]] && from="[$hostname]:$port"
+		lines="$(ssh-keygen -F "$from" -f "$SSHHOSTS_KNOWN_HOSTS" 2>/dev/null | grep -v '^[#@]' || true)"
+		[[ -n "$lines" ]] && break
+	done
+	[[ -n "$lines" ]] || return 0
+	is_dry_run && { log_info "[dry-run] would store the host key of $from as $host"; return 0; }
+	awk -v h="$host" '{ $1 = h; print }' <<<"$lines" >>"$SSHHOSTS_KNOWN_HOSTS"
+	log_ok "host key of $from now also stored as $host"
+}
+
 # The Servers view in VS Code follows config.d by itself.
 _sh_changed() {
 	log_info "hosts changed: update your backup with sshz export"
@@ -353,6 +377,7 @@ sshhost_add() {
 	fi
 	printf '\n%s\n' "$block" >>"$file"
 	log_ok "$host added to ${file/#$HOME/\~}"
+	_sh_known_alias "$host" "$hostname" "$port"
 	_sh_after "$host" "$key"
 }
 
@@ -403,6 +428,7 @@ sshhost_edit() {
 	rm -f "$tmp"
 	log_ok "$newname saved"
 	[[ "$newname" != "$host" ]] && log_info "renamed: open VS Code windows on '$host' use the old name"
+	_sh_known_alias "$newname" "$hostname" "${port:-22}" "$host"
 	_sh_after "$newname" "$key"
 }
 
@@ -432,9 +458,49 @@ sshhost_remove() {
 	elif [[ -n "$hostname" && -f "$SSHHOSTS_KNOWN_HOSTS" ]] && has ssh-keygen &&
 		confirm "forget its host key too (known_hosts; a copy stays in known_hosts.old)?"; then
 		ssh-keygen -f "$SSHHOSTS_KNOWN_HOSTS" -R "$hostname" >/dev/null 2>&1 || true
-		log_ok "host key of $hostname removed"
+		ssh-keygen -f "$SSHHOSTS_KNOWN_HOSTS" -R "$host" >/dev/null 2>&1 || true
+		log_ok "host key of $hostname ($host) removed"
 	fi
 	_sh_changed
+}
+
+# sshhost_keyalias: give every host with its own block a HostKeyAlias line
+# (hosts added before it existed) and store its known host key under the
+# name. Both files are backed up first. Safe to run again.
+sshhost_keyalias() {
+	local host file n=0 stamp tmp
+	stamp="$(date +%Y%m%d-%H%M%S)"
+	log_step "HostKeyAlias for hosts in ${SSHHOSTS_DIR/#$HOME/\~}"
+	while IFS= read -r host; do
+		file="$(sshhost_file "$host")" || continue
+		if [[ -z "$(_sh_get "$file" "$host" HostKeyAlias)" ]]; then
+			if is_dry_run; then
+				log_info "[dry-run] would add HostKeyAlias $host"
+			else
+				if [[ ! -f "$DEVENV_STATE_DIR/backups/$(basename "$file").$stamp" ]]; then
+					mkdir -p "$DEVENV_STATE_DIR/backups"
+					cp -p "$file" "$DEVENV_STATE_DIR/backups/$(basename "$file").$stamp"
+					[[ -f "$SSHHOSTS_KNOWN_HOSTS" && ! -f "$DEVENV_STATE_DIR/backups/known_hosts.$stamp" ]] &&
+						cp -p "$SSHHOSTS_KNOWN_HOSTS" "$DEVENV_STATE_DIR/backups/known_hosts.$stamp"
+				fi
+				tmp="$(mktemp)"
+				awk -v host="$host" '
+					{ print }
+					tolower($1) == "host" && $2 == host && (NF == 2 || $3 ~ /^#/) {
+						print "    HostKeyAlias " host
+					}
+				' "$file" >"$tmp"
+				cat "$tmp" >"$file"
+				rm -f "$tmp"
+				log_ok "$host: HostKeyAlias added"
+			fi
+			n=$((n + 1))
+		fi
+		_sh_known_alias "$host" "$(_sh_get "$file" "$host" HostName)" "$(_sh_get "$file" "$host" Port || true)"
+	done < <(sshhost_names)
+	((n)) || log_skip "all hosts have it already"
+	((n)) && ! is_dry_run && log_info "backups: ${DEVENV_STATE_DIR/#$HOME/\~}/backups/*.$stamp"
+	return 0
 }
 
 # sshhost_cmd add|edit|remove [args]
@@ -446,6 +512,7 @@ sshhost_cmd() {
 	edit) sshhost_edit "$@" ;;
 	remove | rm | delete) sshhost_remove "$@" ;;
 	list | ls) sshhost_names ;;
-	*) die "ssh-host: add [NAME] [--scan [NET]] [--hostname H --user U --port P --key K --group G] | edit [NAME] | remove [NAME] | list" ;;
+	keyalias) sshhost_keyalias ;;
+	*) die "ssh-host: add [NAME] [--scan [NET]] [--hostname H --user U --port P --key K --group G] | edit [NAME] | remove [NAME] | list | keyalias" ;;
 	esac
 }

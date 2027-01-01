@@ -86,3 +86,35 @@ conf() { cat "$DEVENV_SSH_CONFIG_D/lab.conf"; }
 	run "$REPO/bin/dev" ssh-host remove beta </dev/null
 	conf | grep -qx 'Host beta'
 }
+
+@test "add writes HostKeyAlias and copies a known key of the address" {
+	command -v ssh-keygen >/dev/null || skip "ssh-keygen not available"
+	printf '10.0.0.3 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\n' >"$DEVENV_SSH_KNOWN_HOSTS"
+	run "$REPO/bin/dev" ssh-host add gamma --hostname 10.0.0.3 --user git --group Lab </dev/null
+	[ "$status" -eq 0 ]
+	conf | grep -qx '    HostKeyAlias gamma'
+	grep -q '^gamma ssh-ed25519 ' "$DEVENV_SSH_KNOWN_HOSTS"
+}
+
+@test "keyalias adds the line once, copies keys, backs up, keeps the rest" {
+	command -v ssh-keygen >/dev/null || skip "ssh-keygen not available"
+	printf '10.0.0.1 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\n' >"$DEVENV_SSH_KNOWN_HOSTS"
+	run "$REPO/bin/dev" ssh-host keyalias </dev/null
+	[ "$status" -eq 0 ]
+	[ "$(conf | grep -c 'HostKeyAlias')" -eq 2 ]
+	conf | grep -A1 -x 'Host alpha' | grep -qx '    HostKeyAlias alpha'
+	conf | grep -qx '    ServerAliveCountMax 5'
+	grep -q '^alpha ssh-ed25519 ' "$DEVENV_SSH_KNOWN_HOSTS"
+	! grep -q '^beta ' "$DEVENV_SSH_KNOWN_HOSTS"
+	ls "$DEVENV_STATE_DIR"/backups/lab.conf.* >/dev/null
+	run "$REPO/bin/dev" ssh-host keyalias </dev/null
+	[ "$(conf | grep -c 'HostKeyAlias')" -eq 2 ]
+	[ "$(grep -c '^alpha ' "$DEVENV_SSH_KNOWN_HOSTS")" -eq 1 ]
+}
+
+@test "edit keeps HostKeyAlias in step with a rename" {
+	run "$REPO/bin/dev" ssh-host edit alpha --rename one </dev/null
+	[ "$status" -eq 0 ]
+	conf | grep -qx '    HostKeyAlias one'
+	! conf | grep -q 'HostKeyAlias alpha'
+}

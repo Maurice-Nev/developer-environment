@@ -19,6 +19,14 @@ MANAGE HOSTS (guided)
                          config, with ping and whether port 22 is open)
   sshz edit [HOST]       change a host (values prefilled, rename possible)
   sshz rm [HOST]         remove a host (optionally its host key and server shell)
+  sshz keyalias          once, for hosts added before HostKeyAlias existed: adds it
+                         and stores the known host key under the name (backups first)
+
+NEW IP ADDRESS (same server)
+  Every host gets "HostKeyAlias NAME": ssh checks the host key by name, not by
+  IP. After a server moved: sshz edit HOST, enter the new IP, done - no new
+  fingerprint question. Another machine on the old IP fails the key check.
+  nettree shows the new IPs of Proxmox VMs (by MAC), as long as pve is reachable.
   dev ssh-host add --hostname H --user U --group G NAME   same without questions
 
 BACKUP
