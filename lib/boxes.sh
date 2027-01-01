@@ -164,6 +164,15 @@ _box_create() {
 		[[ -n "$dir" && ! -e "$dir" ]] && run mkdir -p "$dir"
 	done < <(box_volumes "$box")
 	run distrobox assemble create --file "$BOXES_INI" --name "$box"
+	# distrobox writes the exported menu entry anew (exported_apps) and so
+	# drops the window flags of the vscode stage: put them back.
+	if [[ "$box" == "${DEVENV_VSCODE_BOX:-vscode}" && -n "$(box_get "$box" exported_apps)" ]] && ! is_dry_run; then
+		# Not followed by shellcheck: vscodeserver.sh sources this file, and
+		# following vscode.sh from here makes its analysis run for ages.
+		# shellcheck source=/dev/null
+		source "$DEVENV_ROOT/lib/vscode.sh"
+		vscode_desktop_flags
+	fi
 }
 
 box_require() {
