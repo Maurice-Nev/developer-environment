@@ -121,6 +121,12 @@ Außerhalb von Git-Projekten und für globale Standardversionen bleibt es still.
   /24-Netzen der Hosts, per Ping und ARP-Tabelle. `--scan 192.168.68.0/22,10.0.20.0/24` sucht
   genau dort (max. 4096 Adressen je Netz). Geht auch in fremden Netzen ohne hinterlegte Hosts,
   `--no-ssh` nur Ping, `--all` auch inaktive Schnittstellen. Ändert nichts
+- VS Code Server ohne Internet auf dem Server: `sshz vscode HOST|all` kopiert den VS Code Server
+  von hier auf die Hosts, VS Code verbindet sich dann ohne „Downloading VS Code Server“. Die Dateien
+  stecken im `vscode`-Image, passend zu genau dessen VS-Code-Version (geladen bei `dev build vscode`,
+  nur x64; arm64 über `VSCODE_SERVER_ARCHES`). Nach einem VS-Code-Update erneut `sshz vscode all`.
+  Zusätzlich lädt VS Code den Server nie auf dem Host selbst, sondern hier, und kopiert ihn
+  (`remote.SSH.localServerDownload: always`).
 - Server in VS Code: Die Seitenleiste „Servers“ (eigene Extension `devenv-tools`) zeigt alle Hosts aus
   `~/.ssh/config.d/*.conf`, gruppiert nach der Zeile `# vscode-group: NAME` (sonst nach Dateiname), mit
   Adresse daneben. Klick öffnet den Host per SSH im aktuellen Fenster, Buttons für aktuelles/neues Fenster,

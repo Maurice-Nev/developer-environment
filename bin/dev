@@ -43,6 +43,9 @@ Commands:
   ssh-restore FILE       restore that on a new machine (also: sshz import)
   remote-shell [--remove] HOST...
                          own zsh in VS Code terminals on SSH hosts (folder + VS Code profile there)
+  vscode-server [--check] HOST...|all
+                         copy the VS Code Server from here to SSH hosts (they need no
+                         internet; files from the vscode image; also: sshz vscode)
   help                   show this help
 
 Global options:
@@ -187,6 +190,11 @@ main() {
 		# shellcheck source=../lib/remoteshell.sh
 		source "$DEVENV_ROOT/lib/remoteshell.sh"
 		remoteshell_cmd "$@"
+		;;
+	vscode-server)
+		# shellcheck source=../lib/vscodeserver.sh
+		source "$DEVENV_ROOT/lib/vscodeserver.sh"
+		vscodeserver_cmd "$@"
 		;;
 	enter) _load_boxes; box_require "${1:-dev}"; exec distrobox enter "${1:-dev}" ;;
 	*) die "unknown command '$cmd' (see dev help)" ;;

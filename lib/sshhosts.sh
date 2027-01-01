@@ -258,6 +258,9 @@ _sh_after() {
 	if has ssh && ! is_dry_run; then
 		if ssh -n -o BatchMode=yes -o ConnectTimeout=5 "$host" true 2>/dev/null; then
 			log_ok "login to $host with the key works"
+			if confirm "copy the VS Code Server to $host (dev vscode-server; then it needs no internet for VS Code)?"; then
+				"$DEVENV_ROOT/bin/dev" vscode-server "$host" || true
+			fi
 			if confirm "set up your shell on $host (dev remote-shell $host)?"; then
 				"$DEVENV_ROOT/bin/dev" remote-shell "$host" || true
 			fi
@@ -294,7 +297,7 @@ _sh_changed() {
 
 _sh_check_name() {
 	[[ "$1" =~ ^[A-Za-z0-9._-]+$ ]] || die "invalid host name '$1' (letters, digits, . _ -)"
-	case "$1" in add | edit | rm | remove | delete | list | backup | restore | export | import | run) die "'$1' is a sshz subcommand; choose another name" ;; esac
+	case "$1" in add | edit | rm | remove | delete | list | backup | restore | export | import | run | keyalias | vscode) die "'$1' is a sshz subcommand; choose another name" ;; esac
 }
 
 # ---------------------------------------------------------------- commands

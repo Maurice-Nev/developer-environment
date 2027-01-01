@@ -20,6 +20,9 @@ vscode:
     # ~/.gitconfig (it would point at a temp file of one box); write it to
     # the box's /etc/gitconfig instead.
     dev.containers.gitCredentialHelperConfigLocation: system
+    # SSH hosts: VS Code downloads the server here and copies it over, a host
+    # never needs internet. dev vscode-server HOST puts it there beforehand.
+    remote.SSH.localServerDownload: always
     terminal.integrated.fontFamily: "'MesloLGS NF'"
 
     # Icons: Material Icon Theme, all folders the same crimson (classic),

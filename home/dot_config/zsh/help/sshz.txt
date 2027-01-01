@@ -22,6 +22,16 @@ MANAGE HOSTS (guided)
   sshz keyalias          once, for hosts added before HostKeyAlias existed: adds it
                          and stores the known host key under the name (backups first)
 
+VS CODE SERVER (no internet needed on the server)
+  sshz vscode HOST|all   copy the VS Code Server from here to hosts (dev vscode-server):
+                         VS Code then connects without "Downloading VS Code Server"
+  sshz vscode --check all  only show which hosts still need it
+  The files are in the vscode image, for exactly its VS Code version (fetched at
+  dev build vscode). After a VS Code update (dev build + recreate vscode) run
+  sshz vscode all again. VS Code itself also never lets a host download: it
+  downloads here and copies (remote.SSH.localServerDownload: always).
+  x64 only by default; arm64: VSCODE_SERVER_ARCHES in images/vscode/Containerfile.
+
 NEW IP ADDRESS (same server)
   Every host gets "HostKeyAlias NAME": ssh checks the host key by name, not by
   IP. After a server moved: sshz edit HOST, enter the new IP, done - no new

@@ -22,3 +22,12 @@ RUN rpm --import https://packages.microsoft.com/keys/microsoft.asc \
     && dnf clean all
 
 COPY bin/ /usr/local/bin/
+
+# VS Code Server + CLI for SSH hosts, same commit as the VS Code above.
+# `dev vscode-server HOST` copies them over SSH, so hosts need no internet and
+# VS Code does not show "Downloading VS Code Server" there. ~185 MB per
+# architecture; add arm64 (Raspberry Pi & co.) here when you need it.
+ARG VSCODE_SERVER_ARCHES="x64"
+COPY server/fetch.sh /usr/local/libexec/devenv/vscode-server-fetch
+RUN commit="$(sed -n 's/.*"commit": *"\([0-9a-f]*\)".*/\1/p' /usr/share/code/resources/app/product.json | head -n1)" \
+    && /usr/local/libexec/devenv/vscode-server-fetch /opt/vscode-server "$commit" $VSCODE_SERVER_ARCHES

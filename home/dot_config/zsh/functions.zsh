@@ -13,12 +13,15 @@ mkcd() { mkdir -p -- "$1" && cd -- "$1"; }
 # title, stays short. Spelled out when that block does not apply (on a
 # server, or with another owner name).
 sshz() {
-  (( $# )) || { print -u2 "usage: sshz [ssh options] HOST | sshz add|edit|rm [HOST] | sshz keyalias | sshz list | sshz run TARGET CMD | sshz export [PATH] | sshz import FILE"; return 1 }
+  (( $# )) || { print -u2 "usage: sshz [ssh options] HOST | sshz add|edit|rm [HOST] | sshz keyalias | sshz vscode HOST|all | sshz list | sshz run TARGET CMD | sshz export [PATH] | sshz import FILE"; return 1 }
   case $1 in
     (-l|--list|list) _sshz_list; return ;;
     # Guided editing of ~/.ssh/config.d (dev ssh-host in the devenv repo).
     (run)
       shift; _devenv_lab "sshz run" run "$@"; return ;;
+    (vscode)
+      (( $+commands[dev] )) || { print -u2 "sshz vscode: only on the workstation (needs dev)"; return 1 }
+      shift; dev vscode-server "$@"; return ;;
     (backup|export|restore|import)
       (( $+commands[dev] )) || { print -u2 "sshz $1: only on the workstation (needs dev)"; return 1 }
       local sub=ssh-backup; [[ $1 == (restore|import) ]] && sub=ssh-restore

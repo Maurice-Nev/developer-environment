@@ -199,6 +199,7 @@ cheat() {
     "%F{red}sshz add%f [--scan [net]] :: guided new server, optionally picked from a network scan" \
     "%F{red}sshz edit%f / %F{red}rm%f [host] :: change / remove a server (also the VS Code folder)" \
     "%F{red}sshz export%f [path] / %F{red}import%f file :: encrypted backup of keys and server list" \
+    "%F{red}sshz vscode%f host|all :: copy the VS Code Server there (server needs no internet)" \
     "%F{red}nettree%f [--scan] :: network tree: VPN, servers, Proxmox VMs (--scan: unknown devices)" \
     "%F{red}nettree --services%f :: ports and containers per server" \
     "%F{red}nettree --watch%f / %F{red}--mermaid%f :: live view / network diagram as Mermaid" \
