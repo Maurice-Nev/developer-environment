@@ -154,6 +154,33 @@ vscode_desktop_flags() {
 	else
 		log_skip "menu entries already match"
 	fi
+	vscode_menu_box
+}
+
+# vscode_menu_box: the main app menu entry opens VS Code attached to the box
+# vscode.menu_box (through ~/.local/bin/code --attach); its "New Empty
+# Window" action stays a plain window. Empty menu_box: back to distrobox's line.
+vscode_menu_box() {
+	local apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications" box f want launcher
+	f="$apps/$VSCODE_BOX-com.microsoft.VSCode.desktop"
+	[[ -f "$f" ]] || return 0
+	box="$("${USERLAND_BIN:-$HOME/.local/bin}/chezmoi" execute-template '{{ .vscode.menu_box | default "" }}' 2>/dev/null || true)"
+	launcher="${USERLAND_BIN:-$HOME/.local/bin}/code"
+	# The first Exec= line is the entry itself, later ones are actions.
+	if [[ -n "$box" ]]; then
+		want="Exec=$launcher --attach $box"
+		if [[ "$(grep -m1 '^Exec=' "$f")" == "$want" ]]; then
+			log_skip "menu entry opens VS Code in box '$box'"
+			return 0
+		fi
+		run sed -i -e "0,/^Exec=.*/s##$want#" -e "0,/^Name=.*/s##Name=Visual Studio Code ($box)#" "$f" &&
+			log_ok "menu entry opens VS Code in box '$box' (New Empty Window: plain)"
+	elif grep -m1 '^Exec=' "$f" | grep -q -- '--attach '; then
+		run sed -i -e "0,/^Exec=.*/s##Exec=/usr/bin/distrobox-enter  -n $VSCODE_BOX  --   /usr/share/code/code  %F#" \
+			-e "0,/^Name=.*/s##Name=Visual Studio Code (on $VSCODE_BOX)#" "$f"
+		log_ok "menu entry opens a plain VS Code window"
+	fi
+	return 0
 }
 
 vscode_stage() {

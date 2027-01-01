@@ -6,6 +6,11 @@ vscode:
   # the opacity via xprop. Text may look softer with fractional scaling.
   # Off: x11_window: false (then `dev setup --stage vscode`, restart VS Code).
   x11_window: true
+  # The app menu entry opens VS Code attached to this box (at its home; the
+  # box is started if needed). "New Empty Window" in the entry's right-click
+  # menu stays a plain window. Empty: a plain window. Applied by
+  # `dev setup --stage vscode` and after `dev recreate vscode`.
+  menu_box: dev
   # Merged into ~/.config/Code/User/settings.json. Only these keys are
   # managed; everything else you change in VS Code stays untouched.
   settings:

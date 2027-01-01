@@ -5,10 +5,20 @@
 #   host:        start the central VS Code
 #   vscode box:  the real binary
 #   other boxes: /usr/local/bin/code attaches the central VS Code to the box
+# code --attach BOX [ARGS]: open a window attached to BOX (started if needed)
+# at its home; the app menu entry uses it (vscode.menu_box).
 # vscode.x11_window (home/.chezmoidata/vscode.yaml) runs it through XWayland,
 # needed for window opacity on GNOME.
 box="${DEVENV_VSCODE_BOX:-vscode}"
 flags="{{ if .vscode.x11_window }}--ozone-platform=x11{{ end }}"
+if [ "${1:-}" = "--attach" ]; then
+	target="${2:?usage: code --attach BOX}"
+	shift 2
+	command -v podman >/dev/null 2>&1 && podman start "$target" >/dev/null 2>&1
+	# Dev Containers addresses a container by hex-encoded JSON (as podman names it).
+	hex="$(printf '{"containerName":"%s"}' "$target" | od -An -tx1 | tr -d ' \n')"
+	set -- --folder-uri "vscode-remote://attached-container+${hex}/home/$(id -un)" "$@"
+fi
 case "${CONTAINER_ID:-}" in
 "") if command -v podman >/dev/null 2>&1 && podman container exists "$box" 2>/dev/null; then
 	exec distrobox enter "$box" -- code "$@"
