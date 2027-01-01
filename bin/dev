@@ -33,7 +33,8 @@ Commands:
                          network tree: interfaces, VPN, SSH hosts, Proxmox VMs (also: nettree)
   lab status [TARGET]    homelab: uptime, load, RAM, disks, updates, reboot (also: labstatus)
   lab disk [TARGET...]   live disk activity per host, like htop (also: labdisk)
-  lab copy HOST:SRC HOST:DEST  copy between servers directly, resumable (also: labcopy)
+  lab copy [HOST:SRC HOST:DEST]  copy between servers directly, or from/to here (/path);
+                               no arguments = guided with fzf; resumable (also: labcopy)
   lab copy status|log|stop|forget  manage those copies
   lab run [-y] TARGET CMD  run CMD on hosts/groups in parallel, asks first (also: sshz run)
   lab certs [add|rm|list]  TLS certificates of your hosts and domains (also: certs)

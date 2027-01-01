@@ -75,3 +75,19 @@ wait_done() {
 	[[ "$output" == *"no known host key for beta"* ]]
 	[ ! -e "$T/nas/x" ]
 }
+
+@test "copies from and to this machine (local:/path or /path)" {
+	run lab copy "$T/src" alpha:"$T/nas/up" -y
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"through this machine"* ]]
+	diff -r "$T/src" "$T/nas/up"
+	run lab copy alpha:"$T/nas/up" local:"$T/back" -y
+	[ "$status" -eq 0 ]
+	diff -r "$T/src" "$T/back"
+}
+
+@test "guided mode without a terminal explains itself" {
+	run lab copy </dev/null
+	[ "$status" -eq 2 ]
+	[[ "$output" == *"guided mode needs a terminal"* ]]
+}

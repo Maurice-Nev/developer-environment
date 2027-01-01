@@ -28,6 +28,11 @@ DISK ACTIVITY (live, read-only)
   stays open and reads /proc/diskstats; nothing is changed.
 
 COPY BETWEEN SERVERS (labcopy)
+  labcopy                guided: pick the machine (a server or "local" = this one),
+                         then the folder with fuzzy search and a preview, then the
+                         target the same way (pick a folder, or type a new path:
+                         Enter if nothing matches, Alt+Enter always). Shows the
+                         finished command for next time.
   labcopy HOST:/SRC HOST:/DEST
                          copy the folder SRC (its content) into DEST. First a read-only
                          look: size, files, free space at the target, file system,
@@ -39,6 +44,10 @@ COPY BETWEEN SERVERS (labcopy)
   The copy runs on in the background there (laptop may sleep). Nothing is deleted;
   files already at the target (same size and time) are skipped, so running the same
   labcopy again resumes an interrupted copy. SMB targets: no owners/permissions.
+  This machine as one side: local:/path or just /path, e.g.
+    labcopy immich:/mnt/hdd/fotos/2024 ~/Bilder/2024    labcopy ~/backup docker:/srv/backup
+  Then the data goes through here, rsync runs in this terminal with progress;
+  Ctrl+C stops, the same labcopy again resumes. Not in labcopy status.
   labcopy status [--watch]  all copies started from here: state, bar, MB, speed, eta
   labcopy log ID         last errors and progress of a copy
   labcopy stop ID        stop it (resume later with the same labcopy)

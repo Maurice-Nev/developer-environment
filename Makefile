@@ -15,8 +15,11 @@ zsh-syntax:
 	@for f in home/dot_zshrc home/dot_p10k.zsh home/dot_config/zsh/*.zsh remote/zsh/zshrc remote/zsh/zshenv remote/zsh/remote.zsh; do zsh -n "$$f" || exit 1; done; echo "zsh syntax ok"
 
 # Unit tests for dev and lib/ (bats, fake container engine, temp HOME).
+# python3/rsync/ssh-keygen/gpg/git for the lab/net/backup tests come from the image's Alpine
+# release; offline those tests are skipped.
 test-unit:
-	$(ENGINE) run --rm -v "$(CURDIR):/mnt:ro" --security-opt label=disable -w /mnt $(BATS_IMAGE) tests/unit
+	$(ENGINE) run --rm -v "$(CURDIR):/mnt:ro" --security-opt label=disable -w /mnt --entrypoint sh $(BATS_IMAGE) \
+		-c 'apk add -q --no-progress python3 rsync openssh-keygen gnupg git >/dev/null 2>&1 || echo "(offline: python tests skipped)"; exec bats tests/unit'
 
 # Full bootstrap in fresh Fedora/Ubuntu/Arch containers (takes a few minutes).
 test-hosts:

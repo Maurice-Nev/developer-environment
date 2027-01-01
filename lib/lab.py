@@ -7,9 +7,11 @@ usage: lab.py status [TARGET] [--watch [SEC]]
        lab.py disk [TARGET...] [--interval S]
                                          live disk activity per host, like htop
                                          (MB/s, IOPS, latency, busy %, fill level)
-       lab.py copy HOST:SRC HOST:DEST [-y]  copy a folder between hosts; the data
+       lab.py copy [HOST:SRC HOST:DEST] [-y]  copy a folder between hosts; the data
                                          goes from server to server (rsync), never
-                                         through here; runs on, resumable
+                                         through here; runs on, resumable. /path or
+                                         local:/path = this machine (runs here).
+                                         No arguments: guided, with fzf
        lab.py copy status [--watch] | log ID | stop ID | forget ID
        lab.py run [-y] [--timeout S] TARGET COMMAND
                                          run COMMAND on hosts in parallel (asks first)
@@ -499,11 +501,31 @@ def sh_q(text):
     return shlex.quote(text)
 
 
+LOCAL = "local"   # "this machine" as a copy end: local:/path or just /path
+
+
 def split_spec(spec):
+    if spec.startswith("/"):
+        return LOCAL, spec.rstrip("/") or "/"
     host, sep, path = spec.partition(":")
     if not sep or not host or not path.startswith("/"):
-        die(f"copy: '{spec}' is not HOST:/absolute/path", 2)
+        die(f"copy: '{spec}' is not HOST:/absolute/path (or local:/path, /path for this machine)", 2)
     return host, path.rstrip("/") or "/"
+
+
+def where(host):
+    return "this machine" if host == LOCAL else host
+
+
+def run_on(host, script, timeout=30):
+    """Run a sh script on HOST, or here for LOCAL; (code, stdout, stderr)."""
+    if host != LOCAL:
+        return ssh(host, script, timeout)
+    try:
+        p = subprocess.run(["sh", "-c", script], capture_output=True, text=True, timeout=timeout)
+        return p.returncode, p.stdout, p.stderr
+    except subprocess.TimeoutExpired:
+        return 124, "", "timeout"
 
 
 def ssh_target(host):
@@ -571,8 +593,8 @@ echo "fs=$(stat -f -c %T "$q")"
 echo "rsync=$(command -v rsync)"
 """
     with ThreadPoolExecutor(2) as pool:
-        fs_ = pool.submit(ssh, src_host, src_probe, 300)
-        fd_ = pool.submit(ssh, dst_host, dst_probe, 300)
+        fs_ = pool.submit(run_on, src_host, src_probe, 300)
+        fd_ = pool.submit(run_on, dst_host, dst_probe, 300)
         (cs, outs, errs), (cd, outd, errd) = fs_.result(), fd_.result()
     if cs != 0 and not outs:
         die(f"copy: no SSH login to {src_host}: {(errs.strip().splitlines() or ['?'])[-1]}")
@@ -606,35 +628,42 @@ def copy_start(args):
             die(f"copy: unknown option {a}", 2)
         else:
             specs.append(a)
+    if not specs:
+        specs = copy_guided()
+        if not specs:
+            return 0
     if len(specs) != 2:
-        die("usage: copy HOST:/SRC HOST:/DEST [-y]   e.g. copy immich:/mnt/hdd/filme immich:/mnt/ugreen-nas/filme", 2)
+        die("usage: copy HOST:/SRC HOST:/DEST [-y]   e.g. copy immich:/mnt/hdd/filme immich:/mnt/ugreen-nas/filme\n"
+            "       (local:/path or /path = this machine; no arguments = guided)", 2)
     (src_host, src), (dst_host, dst) = split_spec(specs[0]), split_spec(specs[1])
     known = {h for _, h in nt.ssh_hosts()}
     for h in (src_host, dst_host):
-        if h not in known:
+        if h != LOCAL and h not in known:
             die(f"copy: '{h}' is not in ~/.ssh/config.d (sshz add)")
     same = src_host == dst_host
     if same and (dst == src or dst.startswith(src + "/")):
         die("copy: the target is inside the source")
 
-    print(c(DIM, f"looking at {src_host}:{src} and {dst_host}:{dst} (read-only) ..."))
+    local = LOCAL in (src_host, dst_host)
+    print(c(DIM, f"looking at {where(src_host)}:{src} and {where(dst_host)}:{dst} (read-only) ..."))
     ps, pd = copy_plan(src_host, src, dst_host, dst)
     if ps.get("missing"):
-        die(f"copy: {src_host}:{src} does not exist")
+        die(f"copy: {where(src_host)}:{src} does not exist")
     problems = []
     if not ps.get("rsync"):
-        problems.append(f"rsync is missing on {src_host}")
+        problems.append(f"rsync is missing on {where(src_host)}")
     if not same and not pd.get("rsync"):
-        problems.append(f"rsync is missing on {dst_host}")
+        problems.append(f"rsync is missing on {where(dst_host)}")
     if not pd.get("writable"):
-        problems.append(f"{dst_host}: {pd.get('parent', dst)} is not writable for the SSH user")
+        problems.append(f"{where(dst_host)}: {pd.get('parent', dst)} is not writable"
+                        + ("" if dst_host == LOCAL else " for the SSH user"))
     size = int(ps["size"]) if ps.get("size", "").isdigit() else None
     have = int(pd["have"]) if pd.get("have", "").isdigit() else 0
     free = int(pd["free"]) * 1024 if pd.get("free", "").isdigit() else None
     if size is not None and free is not None and size - have > free:
-        problems.append(f"not enough space on {dst_host}: needs up to {human_bytes(size - have)}, "
+        problems.append(f"not enough space on {where(dst_host)}: needs up to {human_bytes(size - have)}, "
                         f"{human_bytes(free)} free")
-    if not same:
+    if not same and not local:
         lines = known_key_lines(dst_host)
         if not lines:
             problems.append(f"no known host key for {dst_host} here (connect once: sshz {dst_host})")
@@ -644,13 +673,18 @@ def copy_start(args):
                             f"{src_host} logs in to {dst_host} with it, forwarded once")
 
     fs = pd.get("fs", "?")
-    route = (f"on {src_host} itself (both paths are there)" if same else
-             f"{src_host} → {dst_host} directly over SSH (your key is forwarded once for the login)")
+    if local:
+        route = (f"{where(src_host)} → {where(dst_host)}" +
+                 ("" if same else " (the data goes through this machine; runs here, Ctrl+C stops)"))
+    elif same:
+        route = f"on {src_host} itself (both paths are there)"
+    else:
+        route = f"{src_host} → {dst_host} directly over SSH (your key is forwarded once for the login)"
     print()
     print(table([
-        ["from", f"{src_host}:{src}/", c(DIM, f"{human_bytes(size) if size is not None else 'size unknown (slow to count)'}"
+        ["from", f"{where(src_host)}:{src}/", c(DIM, f"{human_bytes(size) if size is not None else 'size unknown (slow to count)'}"
                                               f", {ps.get('files', '?')} files")],
-        ["to", f"{dst_host}:{dst}/", c(DIM, ("exists, " + human_bytes(have) + " there already") if pd.get("exists")
+        ["to", f"{where(dst_host)}:{dst}/", c(DIM, ("exists, " + human_bytes(have) + " there already") if pd.get("exists")
                                         else "will be created")],
         ["target", f"{fs}" + (" (network share: no owners/permissions)" if fs in SMB_FS else ""),
          c(DIM, f"{human_bytes(free)} free" if free is not None else "")],
@@ -662,9 +696,11 @@ def copy_start(args):
         for p_ in problems:
             print(f"  {c(RED, '●')} {p_}")
         return 1
-    if not yes and not confirm(f"\nstart the copy on {src_host}?"):
+    if not yes and not confirm(f"\nstart the copy{'' if local else ' on ' + src_host}?"):
         print("nothing started")
         return 0
+    if local:
+        return copy_local(src_host, src, dst_host, dst, fs)
 
     job = time.strftime("%Y%m%d-%H%M%S") + "-" + os.urandom(2).hex()
     user, hostname, port = ssh_target(dst_host)
@@ -723,6 +759,128 @@ echo started
           c(DIM, "  (runs on there; laptop may sleep).  labcopy status [--watch] · labcopy log "
                  f"{job} · labcopy stop {job}"))
     return 0
+
+
+def copy_local(src_host, src, dst_host, dst, fs):
+    """A copy with this machine on one side: rsync runs here, in the foreground."""
+    if dst_host == LOCAL:
+        os.makedirs(dst, exist_ok=True)
+    else:
+        code, _, err = ssh(dst_host, f"mkdir -p {sh_q(dst)}")
+        if code != 0:
+            die(f"copy: cannot create {dst} on {dst_host}: {err.strip()[-100:]}")
+    src_arg = (src.rstrip("/") + "/") if src_host == LOCAL else f"{src_host}:{src.rstrip('/')}/"
+    dst_arg = dst + "/" if dst_host == LOCAL else f"{dst_host}:{dst}/"
+    # progress2 with human units here: this is for reading, not parsing
+    opts = [o for o in rsync_opts(fs) if o != "--no-human-readable"] + ["--human-readable"]
+    try:
+        rc = subprocess.run(["rsync", *opts, src_arg, dst_arg]).returncode
+    except KeyboardInterrupt:
+        print(c(YELLOW, "\nstopped. The same labcopy again resumes (files already there are skipped)."))
+        return 130
+    print(c(GREEN, "done") if rc == 0 else c(RED, f"rsync ended with {rc}; the same labcopy again resumes"))
+    return rc
+
+
+# ---------------------------------------------------------------- guided copy
+
+# Folders worth offering on a host: home and the mounted file systems (depth 4,
+# hidden folders left out). Network shares can be slow: each listing stops
+# after 20 s. Read-only.
+LIST_DIRS = r"""
+{ echo "$HOME"; for d in /mnt /media /run/media /srv /data; do [ -d "$d" ] && echo "$d"; done
+  df -P -x tmpfs -x devtmpfs -x overlay -x squashfs -x efivarfs 2>/dev/null | awk 'NR>1 {print $6}' |
+    grep -v -E '^/($|boot|run/host|usr|etc|var|proc|sys|dev)'
+} | awk '!seen[$0]++' | while read -r r; do
+  timeout 20 find "$r" -maxdepth 4 -type d -not -path '*/.*' 2>/dev/null
+done | awk '!seen[$0]++' | head -n 30000
+"""
+
+
+def fzf_pick(lines, prompt, header, preview=None, allow_query=False):
+    """fzf on LINES; returns the chosen line (or the typed text with
+    allow_query when nothing matches), None when cancelled."""
+    cmd = ["fzf", "--prompt", prompt, "--header", header, "--height", "80%", "--reverse",
+           "--no-multi"]
+    if allow_query:
+        # Alt+Enter takes the typed text even when it matches a listed folder
+        cmd += ["--print-query", "--bind", "alt-enter:print-query"]
+    if preview:
+        cmd += ["--preview", preview, "--preview-window", "right,45%,border-left"]
+    p = subprocess.run(cmd, input="\n".join(lines) + "\n", capture_output=True, text=True)
+    out = p.stdout.rstrip("\n").split("\n") if p.stdout else []
+    if allow_query:
+        query, pick = (out + ["", ""])[:2]
+        if p.returncode == 0 and pick:
+            return pick
+        if p.returncode in (0, 1) and query.startswith("/"):
+            return query.rstrip("/")
+        return None
+    return out[0] if p.returncode == 0 and out else None
+
+
+def guided_host(prompt, header):
+    hosts = nt.ssh_hosts()
+    lines = [f"{LOCAL:<12} this machine"] + [f"{h:<12} {g}" for g, h in hosts]
+    pick = fzf_pick(lines, prompt, header)
+    return pick.split()[0] if pick else None
+
+
+def guided_dir(host, ctl, prompt, header, allow_new):
+    print(c(DIM, f"listing folders on {where(host)} ..."), file=sys.stderr)
+    if host == LOCAL:
+        code, out, _ = run_on(LOCAL, LIST_DIRS, 120)
+        preview = "ls -lah --group-directories-first {} 2>/dev/null | head -60"
+    else:
+        p = subprocess.run(["ssh", "-n", *SSH_OPTS, "-o", "ControlMaster=auto", "-o", f"ControlPath={ctl}",
+                            "-o", "ControlPersist=120", host, LIST_DIRS],
+                           capture_output=True, text=True, timeout=180)
+        out = p.stdout
+        preview = (f"ssh -o ControlPath={sh_q(ctl)} -o BatchMode=yes {sh_q(host)} "
+                   "ls -lah --group-directories-first -- {} 2>/dev/null | head -60")
+    dirs = [d for d in out.splitlines() if d.strip()]
+    if not dirs:
+        die(f"copy: found no folders on {where(host)}")
+    return fzf_pick(dirs, prompt, header, preview, allow_query=allow_new)
+
+
+def copy_guided():
+    """Pick source and target with fzf; returns [SRC, DEST] specs or None."""
+    if not (sys.stdin.isatty() and shutil.which("fzf")):
+        die("copy: the guided mode needs a terminal and fzf; or: copy HOST:/SRC HOST:/DEST", 2)
+    ctl_dir = tempfile.mkdtemp(prefix="devenv-labcopy-")
+    ctl = os.path.join(ctl_dir, "%C")
+    try:
+        src_host = guided_host("from> ", "1/4  copy FROM which machine?  (type to search, Enter picks)")
+        if not src_host:
+            return None
+        src = guided_dir(src_host, ctl, f"{where(src_host)}:from> ",
+                         "2/4  which FOLDER?  (type to search; preview right; Enter picks)", False)
+        if not src:
+            return None
+        dst_host = guided_host("to> ", f"3/4  copy {src} TO which machine?")
+        if not dst_host:
+            return None
+        base = os.path.basename(src.rstrip("/")) or "root"
+        picked = guided_dir(dst_host, ctl, f"{where(dst_host)}:into> ",
+                            f"4/4  INTO which folder? '{base}' goes inside it. Pick one, or type a new "
+                            "path (/...): Enter if nothing matches, Alt+Enter always", True)
+        if not picked:
+            return None
+        dst = picked if os.path.basename(picked) == base else f"{picked.rstrip('/')}/{base}"
+        answer = input(f"target folder: {where(dst_host)}:{dst}   Enter = ok, or type another path: ").strip()
+        if answer:
+            if not answer.startswith("/"):
+                die("copy: the path must start with /", 2)
+            dst = answer.rstrip("/")
+        spec = (lambda h, pth: pth if h == LOCAL else f"{h}:{pth}")
+        print(c(DIM, f"(next time without asking: labcopy {spec(src_host, src)} {spec(dst_host, dst)})"))
+        return [spec(src_host, src), spec(dst_host, dst)]
+    finally:
+        for f in os.listdir(ctl_dir):
+            subprocess.run(["ssh", "-o", f"ControlPath={os.path.join(ctl_dir, f)}", "-O", "exit", "x"],
+                           capture_output=True)
+        shutil.rmtree(ctl_dir, ignore_errors=True)
 
 
 COPY_STATUS = r"""J="%DIR%/%JOB%"
@@ -812,7 +970,7 @@ def copy_find(job):
 
 def copy_cmd(args):
     if not args:
-        die("usage: copy HOST:/SRC HOST:/DEST [-y] | copy status [--watch] | copy log ID | copy stop ID | copy forget ID", 2)
+        return copy_start([])
     sub = args[0]
     if sub == "status":
         return copy_status(args[1:])

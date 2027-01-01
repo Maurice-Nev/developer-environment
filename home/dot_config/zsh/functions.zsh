@@ -56,7 +56,7 @@ nettree() {
   dev net "$@"
 }
 
-# Homelab helpers (lib/lab.py): labstatus [TARGET], labdisk [TARGET...], labcopy SRC DEST, certs, fwd HOST [PORT], myip.
+# Homelab helpers (lib/lab.py): labstatus [TARGET], labdisk [TARGET...], labcopy [SRC DEST], certs, fwd HOST [PORT], myip.
 _devenv_lab() {
   (( $+commands[dev] )) || { print -u2 "$1: only on the workstation (needs dev)"; return 1 }
   local sub=$2; shift 2
@@ -85,7 +85,8 @@ _labhosts() { compadd -- ${(u)${(f)"$(_devenv_ssh_names)"}} }
 (( $+functions[compdef] )) && compdef _labhosts labdisk labstatus
 _labcopy() {
   (( CURRENT == 2 )) && compadd -- status log stop forget
-  compadd -S : -- ${(u)${(f)"$(_devenv_ssh_names)"}}
+  compadd -S : -- local ${(u)${(f)"$(_devenv_ssh_names)"}}
+  _files -/
 }
 (( $+functions[compdef] )) && compdef _labcopy labcopy
 
