@@ -57,6 +57,7 @@ _devenv_help_render() {
 # (LABCOPY: KEYS ... after COPY BETWEEN SERVERS (labcopy)).
 _devenv_help_section() {
   local line main n=0 heading=0 count=0 start=0 end=0
+  local -a words
   reply=()
   while IFS= read -r line; do
     if [[ $line == names:* ]]; then
@@ -69,6 +70,10 @@ _devenv_help_section() {
       (( ++count ))
       if (( start )); then
         [[ ${line:l} == *${2:l}* ]] || { end=$(( n - 1 )); break }
+      elif (( count > 1 )) && [[ $line == *\(*\)* ]]; then
+        # the heading names it in brackets: "RUN ... (sshz run)"
+        words=(${=${${line#*\(}%%\)*}//,/ })
+        (( ${words[(Ie)$2]} )) && start=$n
       fi
       heading=$n
     elif (( ! start )) && (( count > 1 )) && [[ $line == "  $2" || $line == "  $2 "* ]]; then

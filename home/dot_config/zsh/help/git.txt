@@ -9,13 +9,14 @@ ALIASES
   gco                    git checkout
 
 IDENTITY
-  The name and e-mail come from the folder: each git profile belongs to a projects
-  folder. Outside of them git refuses to commit instead of guessing.
+  name and e-mail        come from the folder: each git profile has its projects
+                         folder; outside of them git refuses to commit
   dev git-profile list   show profiles (on the workstation)
   dev git-profile add    add one
 
 DEFAULTS
-  pull rebases, push sets the upstream, fetch prunes, branch main
+  pull / push / fetch    pull rebases, push sets the upstream, fetch prunes
+  new repos              branch main
 
 SEE ALSO
   man git (the real git manual)

@@ -1,31 +1,34 @@
 names: lab labstatus labdisk labcopy certs fwd run
 labstatus, labdisk, labcopy, sshz run, fwd, certs - your homelab (also: dev lab ...)
 
-STATUS (read-only)
-  labstatus              every host in ~/.ssh/config.d: uptime, cpu load (1-minute
-                         load per core), RAM of total, fullest disk with free space,
-                         pending apt updates (security ones in red); below, "Needs
-                         attention" lists full disks, security updates, reboots
-  labstatus GROUP|HOST   only these, e.g. labstatus Server-Felix, labstatus docker
-  labstatus --watch [S]  live view, redrawn every S seconds (default 5, Ctrl+C ends):
-                         ↑↓ next to cpu/ram when they moved since the last round,
-                         hosts going down or coming back are listed with the time.
-                         One SSH connection per host stays open; apt is asked
-                         every 5 minutes only
-  Colors: yellow from 80% disk/RAM or 80% load, red from 90% / 150%.
-  Updates count what apt knew at its last list refresh.
+STATUS (labstatus, read-only)
+  labstatus              every host: uptime, cpu load, RAM, fullest disk, pending
+                         apt updates; below it "Needs attention"
+  labstatus GROUP|HOST   only these, e.g. labstatus Server-Felix
+  labstatus --watch [S]  live, every S seconds (default 5); Ctrl+C ends
 
-DISK ACTIVITY (live, read-only)
-  labdisk HOST HOST ...  every disk of these hosts, refreshed every 2 s, to compare
-                         them side by side: read/write MB/s, IOPS, wait (latency in
-                         ms), busy (share of time the disk worked; bar like htop,
-                         100% = saturated), peak since start, fill level
+LABSTATUS: READING IT
+  cpu                    1-minute load per core (100% = all cores busy)
+  ↑ ↓                    (--watch) cpu/ram moved since the last round
+  yellow / red           disk and RAM from 80% / 90%, load from 80% / 150%
+  updates                what apt knew at its last refresh; security ones in red
+  Needs attention        full disks, security updates, pending reboots
+  --watch                hosts going down or coming back, with the time; apt is
+                         asked every 5 minutes only
+
+DISK ACTIVITY (labdisk, live, read-only)
+  labdisk HOST HOST ...  every disk of these hosts side by side, every 2 s
   labdisk GROUP | all    a whole group, or every host (default)
-  labdisk -i 5 ...       another interval;  Ctrl+C ends
-  "used for" shows what is on a disk (mount points, zfs, lvm). Network shares
-  (cifs/nfs) have no disk on the client: their load shows on the host that has
-  the disk (e.g. pve for VM disks and ZFS pools). One SSH connection per host
-  stays open and reads /proc/diskstats; nothing is changed.
+  labdisk -i 5 ...       another interval; Ctrl+C ends
+
+LABDISK: READING IT
+  read / write           MB/s;  IOPS: operations per second
+  wait                   latency in ms
+  busy                   share of time the disk worked (100% = saturated)
+  peak                   highest busy since the start
+  used for               what is on the disk: mount points, zfs, lvm
+  network shares         cifs/nfs have no disk here: their load shows on the host
+                         with the disk (e.g. pve for VM disks and ZFS pools)
 
 COPY BETWEEN SERVERS (labcopy)
   labcopy                guided: pick machine, folder and target (keys below)
@@ -54,37 +57,41 @@ LABCOPY: HOW IT COPIES
                          forwarded once for the login; nothing is stored there
   this machine           through here, in this terminal with progress; Ctrl+C
                          stops. e.g. labcopy immich:/mnt/hdd/fotos ~/Bilder
-  Nothing is ever deleted. Files already at the target are skipped, so the same
-  labcopy again resumes. Copies between servers run on in the background there
-  (the laptop may sleep). NAS/SMB targets keep no owners or permissions.
+  nothing is deleted     files already at the target are skipped, so the same
+                         labcopy again resumes
+  background             copies between servers run on there (laptop may sleep)
+  NAS/SMB targets        no owners or permissions
 
-RUN A COMMAND ON SEVERAL SERVERS
-  sshz run TARGET 'CMD'  runs CMD on all of them in parallel, after asking
-  sshz run -y ...        without asking;  --timeout S  (default 60)
-  TARGET                 all, a group, a host, or a comma list: docker,pbs
-  Output per host with exit code and time; exit 1 if one failed.
+RUN A COMMAND ON SEVERAL SERVERS (sshz run)
+  sshz run TARGET 'CMD'  run CMD on all of them in parallel, after asking
+  sshz run -y ...        without asking;  --timeout S (default 60)
+  TARGET                 all, a group, a host, or a list: docker,pbs
+  output                 per host, with exit code and time; exit 1 if one failed
 
-PORT FORWARD
-  fwd HOST               pick one of the ports HOST listens on (fzf): web pages first,
-                         with HTTP status and page title; then forward it
-  fwd HOST PORT          localhost:PORT -> HOST's PORT, opens the browser
+PORT FORWARD (fwd)
+  fwd HOST               pick a port HOST listens on (fzf), web pages first with
+                         status and title; then forward it and open the browser
+  fwd HOST PORT          localhost:PORT -> HOST's PORT
   fwd HOST IP:PORT       a port HOST can reach, e.g. fwd docker 172.17.0.2:80
-  fwd HOST PORT LOCAL    choose the local port (taken? the next free one)
-  Ctrl+C ends the tunnel. Works for ports bound to localhost on the server.
-  http or https is detected; the page opens in the host's default browser.
+  fwd HOST PORT LOCAL    choose the local port (taken: the next free one)
+  Ctrl+C                 ends the tunnel
+  notes                  also reaches ports bound to localhost on the server;
+                         http or https is detected
 
-CERTIFICATES (read-only)
+CERTIFICATES (certs, read-only)
   certs                  TLS ports of your hosts (443 8006 8007 8443 9443) and your
-                         domains: days until expiry, trusted chain, self-signed
-  certs add DOMAIN[:PORT]   check this name too (your public services)
-  certs rm DOMAIN / certs list
-  By IP there is no name, so no trust check; reverse proxies need the domain.
+                         domains: days left, trusted chain, self-signed
+  certs add DOMAIN[:PORT]
+                         check this name too (your public services)
+  certs rm DOMAIN        stop checking it;  certs list: the names
+  by IP                  no name, so no trust check; reverse proxies need the domain
 
 EXAMPLES
   labstatus
+  labdisk immich pve
+  labcopy
   sshz run Server-Felix 'df -h /'
   fwd docker 9443
-  certs add cloud.example.org
 
 SEE ALSO
   nettree --services (what listens where), myip

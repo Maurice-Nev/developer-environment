@@ -3,20 +3,17 @@ p, pi, prep - projects
 
 COMMANDS
   p [name]               jump to a git project under ~/src (fzf; with a name:
-                         filtered, straight there if only one matches)
-  pi                     what this project is: box, git identity, runtime versions,
+                         straight there if only one matches)
+  pi                     what this project is: box, git identity, runtimes,
                          missing runtimes, dependency tools, active venv
-  prep                   install what this project needs: missing runtimes (mise) and
-                         dependencies (npm/pnpm/yarn/bun, uv/poetry/pip, cargo, go,
-                         bundler, composer, platformio). Shows the commands, asks first
-  code .                 open this folder in VS Code, attached to the box you are in
+  prep                   install what it needs: missing runtimes (mise) and
+                         dependencies (npm, uv, pip, cargo, go, ...); asks first
+  code .                 open this folder in VS Code, attached to this box
 
 AUTOMATIC
-  .venv                  a .venv in the project is activated on cd and deactivated
-                         when you leave
-  ⚠ missing: node 20 → prep    shown once when you enter a git project whose own
-                         version file asks for a runtime that is not installed;
-                         the prompt shows it too until it is installed
+  .venv                  activated on cd into the project, deactivated on leaving
+  ⚠ missing: node 20     shown once when a git project asks for a runtime that is
+                         not installed; the prompt shows it until then (prep)
 
 SEE ALSO
   mise, git, boxes

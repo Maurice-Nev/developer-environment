@@ -9,7 +9,7 @@ EVERY DAY
 UPDATES
   dev update BOX         build its image and recreate the box (asks first)
   dev build IMAGE|all    build images from images/NAME/Containerfile
-  dev recreate BOX       recreate from the newest image (asks; not from inside that box)
+  dev recreate BOX       recreate from the newest image (asks; not from inside it)
   dev plan / dev apply   what would change / create missing boxes
   dev prune [KEEP]       remove old image versions
   dev outdated           check pinned versions for updates
