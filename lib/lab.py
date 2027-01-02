@@ -800,7 +800,7 @@ def fzf_pick(lines, prompt, header, preview=None, query_ok=False, expect=(), que
     """fzf on LINES (shown up to a tab, see --with-nth). Returns (key, line,
     query): line is None when cancelled or, with query_ok, nothing matched."""
     cmd = ["fzf", "--prompt", prompt, "--header", header, "--height", "80%", "--reverse",
-           "--no-multi", "--delimiter", "\t", "--with-nth", "1", "--query", query]
+           "--no-multi", "--ansi", "--delimiter", "\t", "--with-nth", "1", "--query", query]
     if query_ok:
         # Alt+Enter takes the typed text even when it matches a listed folder
         cmd += ["--print-query", "--bind", "alt-enter:print-query"]
