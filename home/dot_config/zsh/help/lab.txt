@@ -28,37 +28,35 @@ DISK ACTIVITY (live, read-only)
   stays open and reads /proc/diskstats; nothing is changed.
 
 COPY BETWEEN SERVERS (labcopy)
-  labcopy                guided: pick the machine (a server or "local" = this one),
-                         then browse to the folder (starts in the home folder,
-                         preview on the right), then the target the same way.
-                         Shows the finished command for next time.
-    Enter or →           open the folder          ← or ..   one level up
-    ✔ use this folder    take the folder you are in
-    ⌕ search below here  fuzzy search all folders up to 5 levels down
-    type /some/path      jump there (Enter when nothing in the list matches)
-    ＋ new folder here   target only: asks for a name (also a/b) and goes into it;
-                         created only when the copy starts (cancel leaves nothing).
-                         Typing a new /path + Alt+Enter does the same
-  labcopy HOST:/SRC HOST:/DEST
-                         copy the folder SRC (its content) into DEST. First a read-only
-                         look: size, files, free space at the target, file system,
-                         route; then it asks. -y: without asking
-  Route: same host on both sides -> rsync runs there. Different hosts -> SRC's host
-  sends straight to DEST's host over SSH; the data never passes through this machine.
-  For that login your key is forwarded once (ssh -A, key must be in ssh-add -l);
-  no key is stored on the servers, the target's host key comes from your known_hosts.
-  The copy runs on in the background there (laptop may sleep). Nothing is deleted;
-  files already at the target (same size and time) are skipped, so running the same
-  labcopy again resumes an interrupted copy. SMB targets: no owners/permissions.
-  This machine as one side: local:/path or just /path, e.g.
-    labcopy immich:/mnt/hdd/fotos/2024 ~/Bilder/2024    labcopy ~/backup docker:/srv/backup
-  Then the data goes through here, rsync runs in this terminal with progress;
-  Ctrl+C stops, the same labcopy again resumes. Not in labcopy status.
-  labcopy status [--watch]  all copies started from here: state, bar, MB, speed, eta
+  labcopy                guided: pick machine, folder and target (keys below)
+  labcopy SRC DEST       copy the folder SRC into DEST. SRC/DEST: HOST:/path, or
+                         /path for this machine. First a read-only check (size,
+                         free space, route), then it asks
+  labcopy SRC DEST -y    the same without asking
+  labcopy status [-w]    all copies started from here: state, bar, speed, eta;
+                         -w (--watch): live, every 5 s
   labcopy log ID         last errors and progress of a copy
-  labcopy stop ID        stop it (resume later with the same labcopy)
-  labcopy forget ID      drop it from the list (and its job folder on the server)
-  Job folders: ~/.local/state/devenv-labcopy/ID on the host that runs the copy.
+  labcopy stop ID        stop it; the same labcopy again resumes
+  labcopy forget ID      remove it from the list (and its job folder on the server)
+
+LABCOPY: KEYS IN THE GUIDED MODE
+  Enter or →             open the folder
+  ← or ..                one level up
+  ✔ use this folder      take the folder you are in
+  ⌕ search below here    fuzzy search all folders up to 5 levels down
+  /some/path             type a path: jump there
+  ＋ new folder here     target only: name it (a/b works too); it is created when
+                         the copy starts, cancelling leaves nothing
+
+LABCOPY: HOW IT COPIES
+  same server            rsync runs on that server
+  server to server       sent directly, never through this machine. Your key is
+                         forwarded once for the login; nothing is stored there
+  this machine           through here, in this terminal with progress; Ctrl+C
+                         stops. e.g. labcopy immich:/mnt/hdd/fotos ~/Bilder
+  Nothing is ever deleted. Files already at the target are skipped, so the same
+  labcopy again resumes. Copies between servers run on in the background there
+  (the laptop may sleep). NAS/SMB targets keep no owners or permissions.
 
 RUN A COMMAND ON SEVERAL SERVERS
   sshz run TARGET 'CMD'  runs CMD on all of them in parallel, after asking

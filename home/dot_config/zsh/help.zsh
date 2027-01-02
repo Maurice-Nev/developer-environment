@@ -50,45 +50,58 @@ _devenv_help_render() {
   done <$1
 }
 
-# _devenv_help_section FILE NAME: line (in the rendered topic) of the heading
-# above the first row that documents NAME, in REPLY; 0 = start at the top.
+# _devenv_help_section FILE NAME: the section of a topic that documents NAME,
+# when NAME is not the topic's main name and the topic has several sections.
+# Sets reply=(first last) as lines of the rendered topic; empty = whole topic.
+# The section runs on through following headings that mention NAME
+# (LABCOPY: KEYS ... after COPY BETWEEN SERVERS (labcopy)).
 _devenv_help_section() {
-  local line heading=0 count=0 n=0
-  REPLY=0
+  local line main n=0 heading=0 count=0 start=0 end=0
+  reply=()
   while IFS= read -r line; do
-    [[ $line == names:* ]] && continue
+    if [[ $line == names:* ]]; then
+      main=${${=line#names:}[1]}
+      [[ $2 == $main ]] && return 0
+      continue
+    fi
     (( ++n ))
     if [[ -n $line && $line != ' '* ]]; then
       (( ++count ))
+      if (( start )); then
+        [[ ${line:l} == *${2:l}* ]] || { end=$(( n - 1 )); break }
+      fi
       heading=$n
-    elif [[ $line == "  $2" || $line == "  $2 "* ]]; then
-      # the first section sits right under the title line: show from the top
-      (( count > 2 )) && REPLY=$heading
-      return 0
+    elif (( ! start )) && (( count > 1 )) && [[ $line == "  $2" || $line == "  $2 "* ]]; then
+      start=$heading
     fi
   done <$1
+  (( start )) || return 0
+  (( end )) || end=$n
+  reply=($start $end)
 }
 
-# _devenv_help NAME: show the topic, paged when it is longer than the screen
-# (in its own screen like man, so nothing is left in the scrollback), opened
-# at the section of NAME when the topic covers several commands.
+# _devenv_help NAME: show the topic (or only the section of NAME, see above),
+# paged when it is longer than the screen.
 _devenv_help() {
   if ! _devenv_help_file "$1"; then
     print -u2 "no help for '$1'. Topics: ${(j:, :)${(f)$(cd $_devenv_help_dir 2>/dev/null && print -l *.txt(N:r))}}"
     return 1
   fi
-  local out color=0
+  local out color=0 file=$REPLY
   [[ -t 1 && -z $NO_COLOR ]] && color=1
-  out=$(_devenv_help_render $REPLY $color; print -n x)
+  out=$(_devenv_help_render $file $color; print -n x)
   out=${out%x}
+  _devenv_help_section $file "$1"
+  if (( $#reply )); then
+    # title, the section, and where the rest is
+    local -a lines=("${(@f)out}")
+    local topic=${${=$(head -n1 $file)#names:}[1]}
+    out="${lines[1]}"$'\n\n'"${(F)lines[reply[1],reply[2]]}"
+    out="${out%$'\n'}"$'\n\n'"(the whole topic: cheat $topic)"$'\n'
+  fi
   if [[ -t 1 ]] && (( ${#${(f)out}} > LINES - 2 )) && (( $+commands[less] )); then
-    local file=$REPLY
-    _devenv_help_section $file "$1"
-    if (( REPLY )); then
-      print -rn -- "$out" | less -R "+${REPLY}g"
-    else
-      print -rn -- "$out" | less -R
-    fi
+    # own screen like man: nothing is left in the scrollback
+    print -rn -- "$out" | less -R
   else
     print -rn -- "$out"
   fi
