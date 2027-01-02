@@ -91,3 +91,11 @@ wait_done() {
 	[ "$status" -eq 2 ]
 	[[ "$output" == *"guided mode needs a terminal"* ]]
 }
+
+@test "paths with spaces survive the remote shells" {
+	mkdir -p "$T/nas/with space"
+	run lab copy alpha:"$T/src" beta:"$T/nas/with space/new dir" -y
+	[ "$status" -eq 0 ]
+	wait_done 1
+	diff -r "$T/src" "$T/nas/with space/new dir"
+}

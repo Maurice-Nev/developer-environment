@@ -863,60 +863,95 @@ class Browser:
         return lines[0], [d for d in subs if not d.startswith(".")] + [d for d in subs if d.startswith(".")]
 
 
+NEW = "＋ new folder here"
+
+
+def ask_name(cur):
+    """Name of a new folder inside CUR, typed on the terminal; None = cancel."""
+    try:
+        name = input(f"new folder in {cur}  (name or a/b, empty = back): ").strip().strip("/")
+    except EOFError:
+        return None
+    if not name or any(part in ("", ".", "..") for part in name.split("/")):
+        return None
+    return os.path.normpath(f"{cur.rstrip('/')}/{name}")
+
+
 def guided_dir(host, ctl, prompt, header, allow_new):
-    """Browse folders on HOST. Returns the chosen folder (or, with allow_new,
-    a typed path that does not exist yet), None when cancelled."""
+    """Browse folders on HOST. Returns the chosen folder, None when cancelled.
+    With allow_new (the target), new folders can be added; they exist only
+    here until the copy creates them (mkdir -p), so cancelling leaves none."""
     b = Browser(host, ctl)
     print(c(DIM, f"connecting to {where(host)} ..."), file=sys.stderr)
     cur, subs = b.listing(None)
     if cur is None:
         die(f"copy: cannot list folders on {where(host)}")
+    planned = set()                       # new folders, not created yet
     query = ""
-    keys_help = "Enter/→ open · ←/.. up · type /path to jump" + (" · new folder: type its name, Alt+Enter" if allow_new else "")
+    keys_help = "Enter/→ open · ←/.. up · type /path to jump"
+
+    def go(path):
+        nonlocal cur, subs
+        path = os.path.normpath(path)
+        if path in planned:
+            cur, subs = path, []
+            return True
+        real, s2 = b.listing(path)
+        if real is None:
+            return False
+        cur, subs = real, s2
+        return True
+
     while True:
-        lines = [f"{USE}  {cur}\t{cur}", f"{UP}\t{os.path.dirname(cur) or '/'}", f"{DEEP}\t{cur}"]
-        lines += [f"{d}/\t{cur.rstrip('/')}/{d}" for d in subs]
+        new_here = sorted(os.path.basename(p) for p in planned if os.path.dirname(p) == cur)
+        mark = c(YELLOW, "  (new: created when the copy starts)") if cur in planned else ""
+        lines = [f"{USE}  {cur}{mark}\t{cur}", f"{UP}\t{os.path.dirname(cur) or '/'}"]
+        if allow_new:
+            lines.append(f"{NEW}\t{cur}")
+        if cur not in planned:
+            lines.append(f"{DEEP}\t{cur}")
+        lines += [f"{d}/  " + c(YELLOW, "(new)") + f"\t{cur.rstrip('/')}/{d}" for d in new_here]
+        lines += [f"{d}/\t{cur.rstrip('/')}/{d}" for d in subs if d not in new_here]
         key, line, typed = fzf_pick(lines, prompt, f"{header}\n{keys_help}", b.preview(),
                                     query_ok=True, expect=("left", "right"), query=query)
         query = ""
         if key is None and line is None and typed is None:
             return None
-        target = None
         if key == "left":
             if typed:                      # ← moved the cursor in the query: keep it
                 query = typed
-                continue
-            target = os.path.dirname(cur) or "/"
-        elif line is None:
+            else:
+                go(os.path.dirname(cur) or "/")
+            continue
+        if line is None:
             if not typed:
                 return None
             path = typed if typed.startswith("/") else f"{cur.rstrip('/')}/{typed}"
-            real, s2 = b.listing(path)
-            if real is not None and real.rstrip("/") == os.path.normpath(path).rstrip("/"):
-                cur, subs = real, s2        # an existing folder: go there
-                continue
-            if allow_new:
-                return os.path.normpath(path)
-            query = typed
+            if not go(path):
+                if allow_new:              # a path that does not exist yet: plan it
+                    planned.add(os.path.normpath(path))
+                    go(path)
+                else:
+                    query = typed
             continue
-        else:
-            label, _, full = line.partition("\t")
-            if label.startswith(USE) and key != "right":
-                return cur
-            if label.startswith(DEEP):
-                print(c(DIM, f"searching below {cur} ..."), file=sys.stderr)
-                found = [f"{d}\t{d}" for d in b.run(LIST_DEEP.replace("%PATH%", sh_q(cur)), 30).splitlines() if d]
-                if not found:
-                    continue
+        label, _, full = line.partition("\t")
+        if label.startswith(USE) and key != "right":
+            return cur
+        if label.startswith(NEW):
+            name = ask_name(cur)
+            if name:
+                planned.add(name)
+                go(name)
+            continue
+        if label.startswith(DEEP):
+            print(c(DIM, f"searching below {cur} ..."), file=sys.stderr)
+            found = [f"{d}\t{d}" for d in b.run(LIST_DEEP.replace("%PATH%", sh_q(cur)), 30).splitlines() if d]
+            if found:
                 _, pick, _ = fzf_pick(found, prompt, f"folders below {cur}: Enter opens it", b.preview())
-                target = pick.partition("\t")[2] if pick else None
-                if not target:
-                    continue
-            else:
-                target = full
-        real, s2 = b.listing(target)
-        if real is not None:
-            cur, subs = real, s2
+                if pick:
+                    go(pick.partition("\t")[2])
+            continue
+        go(full)
 
 
 def copy_guided():
@@ -949,7 +984,8 @@ def copy_guided():
                 die("copy: the path must start with /", 2)
             dst = answer.rstrip("/")
         spec = (lambda h, pth: pth if h == LOCAL else f"{h}:{pth}")
-        print(c(DIM, f"(next time without asking: labcopy {spec(src_host, src)} {spec(dst_host, dst)})"))
+        show = (lambda h, pth: sh_q(spec(h, pth)))
+        print(c(DIM, f"(next time without asking: labcopy {show(src_host, src)} {show(dst_host, dst)})"))
         return [spec(src_host, src), spec(dst_host, dst)]
     finally:
         for f in os.listdir(ctl_dir):

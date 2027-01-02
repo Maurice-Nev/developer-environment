@@ -19,4 +19,5 @@ export HOME="$FAKE_DIR/home-$host"
 if (($# == 1)); then
   if ((nostdin)); then exec bash -c "$1" </dev/null; else exec bash -c "$1"; fi
 fi
-exec "$@"
+# like real ssh: the words are joined and run by the remote shell
+exec bash -c "$*"

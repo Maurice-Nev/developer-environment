@@ -36,7 +36,9 @@ COPY BETWEEN SERVERS (labcopy)
     ✔ use this folder    take the folder you are in
     ⌕ search below here  fuzzy search all folders up to 5 levels down
     type /some/path      jump there (Enter when nothing in the list matches)
-    target only: type a new name or /path and press Alt+Enter: it is created
+    ＋ new folder here   target only: asks for a name (also a/b) and goes into it;
+                         created only when the copy starts (cancel leaves nothing).
+                         Typing a new /path + Alt+Enter does the same
   labcopy HOST:/SRC HOST:/DEST
                          copy the folder SRC (its content) into DEST. First a read-only
                          look: size, files, free space at the target, file system,
