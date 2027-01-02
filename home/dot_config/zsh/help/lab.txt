@@ -1,5 +1,5 @@
 names: lab labstatus labdisk labcopy certs fwd run
-labstatus, sshz run, fwd, certs - your homelab (also: dev lab ...)
+labstatus, labdisk, labcopy, sshz run, fwd, certs - your homelab (also: dev lab ...)
 
 STATUS (read-only)
   labstatus              every host in ~/.ssh/config.d: uptime, cpu load (1-minute

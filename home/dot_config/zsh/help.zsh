@@ -50,7 +50,28 @@ _devenv_help_render() {
   done <$1
 }
 
-# _devenv_help NAME: show the topic, paged when it is longer than the screen.
+# _devenv_help_section FILE NAME: line (in the rendered topic) of the heading
+# above the first row that documents NAME, in REPLY; 0 = start at the top.
+_devenv_help_section() {
+  local line heading=0 count=0 n=0
+  REPLY=0
+  while IFS= read -r line; do
+    [[ $line == names:* ]] && continue
+    (( ++n ))
+    if [[ -n $line && $line != ' '* ]]; then
+      (( ++count ))
+      heading=$n
+    elif [[ $line == "  $2" || $line == "  $2 "* ]]; then
+      # the first section sits right under the title line: show from the top
+      (( count > 2 )) && REPLY=$heading
+      return 0
+    fi
+  done <$1
+}
+
+# _devenv_help NAME: show the topic, paged when it is longer than the screen
+# (in its own screen like man, so nothing is left in the scrollback), opened
+# at the section of NAME when the topic covers several commands.
 _devenv_help() {
   if ! _devenv_help_file "$1"; then
     print -u2 "no help for '$1'. Topics: ${(j:, :)${(f)$(cd $_devenv_help_dir 2>/dev/null && print -l *.txt(N:r))}}"
@@ -61,7 +82,13 @@ _devenv_help() {
   out=$(_devenv_help_render $REPLY $color; print -n x)
   out=${out%x}
   if [[ -t 1 ]] && (( ${#${(f)out}} > LINES - 2 )) && (( $+commands[less] )); then
-    print -rn -- "$out" | less -RFX
+    local file=$REPLY
+    _devenv_help_section $file "$1"
+    if (( REPLY )); then
+      print -rn -- "$out" | less -R "+${REPLY}g"
+    else
+      print -rn -- "$out" | less -R
+    fi
   else
     print -rn -- "$out"
   fi
